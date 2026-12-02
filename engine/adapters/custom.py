@@ -39,7 +39,7 @@ class CustomAdapter(BaseATS):
         if not html:
             try:
                 from curl_cffi.requests import AsyncSession as CurlAsyncSession
-                async with CurlAsyncSession(impersonate="chrome124", verify=False, timeout=20) as c_session:
+                async with CurlAsyncSession(impersonate="chrome124", verify=True, timeout=20) as c_session:
                     c_resp = await c_session.get(company.careers_url, allow_redirects=True)
                     if c_resp.status_code == 200:
                         html = c_resp.text

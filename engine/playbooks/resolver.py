@@ -1,5 +1,6 @@
 import json
 import logging
+import shutil
 import sqlite3
 import subprocess
 from datetime import UTC, datetime
@@ -309,11 +310,11 @@ class PlaybookResolver:
             return {"status": "failed", "reason": "web/ directory does not exist"}
 
         try:
+            npm_bin = shutil.which("npm") or "npm"
             res = subprocess.run(
-                ["npm", "run", "build"],
+                [npm_bin, "run", "build"],
                 cwd=str(web_dir),
                 check=False,
-                shell=True,
                 capture_output=True,
                 text=True,
                 timeout=60,
