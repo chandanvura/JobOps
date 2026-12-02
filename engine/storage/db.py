@@ -221,61 +221,59 @@ class JobDatabase:
     def save_processed_jobs(self, jobs: list[ProcessedJob]) -> int:
         if not jobs:
             return 0
-        new_count = 0
         now_str = datetime.now(UTC).isoformat()
+        rows = [
+            (
+                job.id,
+                job.external_id,
+                job.company_id,
+                job.company_name,
+                job.ats_provider,
+                job.title,
+                job.job_url,
+                1 if job.is_engineering else 0,
+                job.role_category.value,
+                job.role_label,
+                job.location_raw,
+                job.city,
+                job.work_mode.value,
+                1 if job.is_india else 0,
+                job.min_years,
+                job.max_years,
+                job.experience_level,
+                json.dumps(job.skills),
+                job.posted_at.isoformat() if job.posted_at else None,
+                job.age_hours,
+                1 if job.is_fresh_24h else 0,
+                job.first_seen_at.isoformat(),
+                job.last_seen_at.isoformat(),
+                1,
+                job.summary,
+                now_str,
+            )
+            for job in jobs
+        ]
 
         with self._get_conn() as conn:
-            for job in jobs:
-                cursor = conn.execute("SELECT id FROM jobs WHERE id = ?", (job.id,))
-                exists = cursor.fetchone() is not None
-
-                if exists:
-                    conn.execute(
-                        "UPDATE jobs SET last_seen_at = ?, is_active = 1 WHERE id = ?",
-                        (now_str, job.id),
-                    )
-                else:
-                    new_count += 1
-                    conn.execute(
-                        """
-                        INSERT INTO jobs (
-                            id, external_id, company_id, company_name, ats_provider,
-                            title, job_url, is_engineering, role_category, role_label,
-                            location_raw, city, work_mode, is_india,
-                            min_years, max_years, experience_level, skills,
-                            posted_at, age_hours, is_fresh_24h,
-                            first_seen_at, last_seen_at, is_active, summary
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            job.id,
-                            job.external_id,
-                            job.company_id,
-                            job.company_name,
-                            job.ats_provider,
-                            job.title,
-                            job.job_url,
-                            1 if job.is_engineering else 0,
-                            job.role_category.value,
-                            job.role_label,
-                            job.location_raw,
-                            job.city,
-                            job.work_mode.value,
-                            1 if job.is_india else 0,
-                            job.min_years,
-                            job.max_years,
-                            job.experience_level,
-                            json.dumps(job.skills),
-                            job.posted_at.isoformat() if job.posted_at else None,
-                            job.age_hours,
-                            1 if job.is_fresh_24h else 0,
-                            job.first_seen_at.isoformat(),
-                            job.last_seen_at.isoformat(),
-                            1,
-                            job.summary,
-                        ),
-                    )
-        return new_count
+            before = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+            conn.executemany(
+                """
+                INSERT INTO jobs (
+                    id, external_id, company_id, company_name, ats_provider,
+                    title, job_url, is_engineering, role_category, role_label,
+                    location_raw, city, work_mode, is_india,
+                    min_years, max_years, experience_level, skills,
+                    posted_at, age_hours, is_fresh_24h,
+                    first_seen_at, last_seen_at, is_active, summary
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    last_seen_at = ?,
+                    is_active = 1
+                """,
+                rows,
+            )
+            after = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+        return max(0, after - before)
 
     def refresh_freshness_and_prune(self, max_age_days: int = DEFAULT_MAX_AGE_DAYS) -> dict[str, int]:
         """Recompute age_hours & is_fresh_24h for active jobs and deactivate stale listings."""
