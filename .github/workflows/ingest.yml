@@ -52,8 +52,7 @@ jobs:
         with:
           python-version: "3.12"
           activate-environment: true
-          enable-cache: true
-          cache-dependency-glob: "requirements.txt"
+          enable-cache: false
 
       - name: Install Python Dependencies (uv)
         run: uv pip install -r requirements.txt
@@ -62,20 +61,10 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
 
       - name: Install Node Dependencies
         working-directory: web
-        run: npm ci --prefer-offline --no-audit
-
-      - name: Restore Persistent SQLite Telemetry & Circuit-Breaker State
-        uses: actions/cache@v6
-        with:
-          path: data/jobops.db*
-          key: jobops-sqlite-${{ github.run_id }}
-          restore-keys: |
-            jobops-sqlite-
+        run: npm ci --no-audit
 
       - name: Run JobOps Ingestion Pipeline
         id: ingest
