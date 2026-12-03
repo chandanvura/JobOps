@@ -121,6 +121,8 @@ class JobCollector:
             city, is_india, work_mode = self.location_normalizer.normalize(
                 raw.location_raw, raw.title, desc_text
             )
+            if not is_india:
+                continue
 
             final_title = sanitize_text(raw.title) or raw.title
             cleaned_desc = sanitize_text(desc_text, strip_boilerplate=True)

@@ -92,9 +92,9 @@ def extract_experience(title: str, description: str = "") -> tuple[int | None, i
     if re.search(r"\b(sde[- ]?(?:2|ii)\b|engineer[- ]?(?:2|ii)\b|mts[- ]?(?:2|ii)\b|ic[- ]?3\b|level[- ]?3\b|mid[- ]?level|mid[- ]?senior)\b", clean_title):
         return 2, 4, "1-3 yrs"
 
-    # Junior / Level 1 / Associate (0-2 yrs)
+    # Junior / Level 1 / Associate (1-3 yrs)
     if re.search(r"\b(junior|jr\.?|associate|entry level|sde[- ]?(?:1|i)\b|engineer[- ]?(?:1|i)\b|mts[- ]?(?:1|i)\b|ic[- ]?(?:1|2)\b|level[- ]?(?:1|2)\b|assoc\b)\b", clean_title):
-        return 0, 2, "0-2 yrs"
+        return 0, 2, "1-3 yrs"
 
     # General open-level engineering roles (Defaults to Early / Intermediate 1-3 yrs)
     if re.search(r"\b(software engineer|developer|programmer|coder|qa engineer|devops engineer|cloud engineer|sre|ai engineer|systems engineer|infrastructure engineer|data engineer|support engineer|mechanical engineer|design engineer|test engineer)\b", clean_title):
@@ -108,10 +108,22 @@ def _format_level(min_y: int | None, max_y: int | None) -> str:
         return "Any Experience"
     if min_y == 0 and (max_y is None or max_y <= 1):
         return "Fresher / 0-1 yr"
-    if min_y is not None and min_y <= 2 and (max_y is None or max_y <= 3):
+    if min_y is not None and min_y <= 2:
+        if max_y is not None and max_y >= 6:
+            return "5+ yrs"
+        if max_y is not None and max_y >= 4:
+            return "3-5 yrs"
         return "1-3 yrs"
     if min_y is not None and 3 <= min_y <= 5:
         return "3-5 yrs"
     if min_y is not None and min_y > 5:
         return "5+ yrs"
-    return f"{min_y or 0}-{max_y or '+' } yrs"
+    if max_y is not None:
+        if max_y <= 1:
+            return "Fresher / 0-1 yr"
+        if max_y <= 3:
+            return "1-3 yrs"
+        if max_y <= 5:
+            return "3-5 yrs"
+        return "5+ yrs"
+    return "Any Experience"
