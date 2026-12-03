@@ -33,7 +33,7 @@ env:
 jobs:
   ingest-and-build:
     name: Ingest, Heal & Build
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
