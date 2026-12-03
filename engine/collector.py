@@ -126,7 +126,12 @@ class JobCollector:
 
             final_title = sanitize_text(raw.title) or raw.title
             cleaned_desc = sanitize_text(desc_text, strip_boilerplate=True)
-            summary = cleaned_desc[:320].strip() if cleaned_desc else f"{final_title} at {company.name}"
+            summary = (
+                cleaned_desc[:320].strip()
+                if len(cleaned_desc) >= 20
+                else f"{final_title} at {company.name}"
+            )
+            normalized_city = "Remote India" if city == "Remote" else (city or "India")
 
             job = ProcessedJob(
                 id=job_id,
@@ -140,7 +145,7 @@ class JobCollector:
                 role_category=role_cat,
                 role_label=role_label,
                 location_raw=raw.location_raw,
-                city=city or "India",
+                city=normalized_city,
                 work_mode=work_mode,
                 is_india=is_india,
                 min_years=float(exp_min) if exp_min is not None else None,
