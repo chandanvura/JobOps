@@ -233,6 +233,8 @@ class JobCollector:
         duration = (datetime.now(UTC) - start_time).total_seconds()
 
         fresh_count = sum(1 for j in all_new_jobs if j.is_fresh_24h)
+        unknown_dates_count = sum(1 for j in all_new_jobs if j.age_hours is None)
+        jobs_updated = max(0, len(all_new_jobs) - saved_count)
         total_attempted = max(1, ok_companies + err_companies)
         success_rate = round(ok_companies / total_attempted, 4)
 
@@ -250,6 +252,11 @@ class JobCollector:
             "slo_status": slo_status,
             "success_rate": success_rate,
             "duration_seconds": round(duration, 2),
+            "raw_listings_returned": len(all_new_jobs),
+            "jobs_inserted": saved_count,
+            "jobs_updated": jobs_updated,
+            "jobs_fresh_verified": fresh_count,
+            "jobs_with_unknown_posting_dates": unknown_dates_count,
             "schema_drift_suspected": schema_drift_suspected,
             "adapter_health": adapter_stats,
         }

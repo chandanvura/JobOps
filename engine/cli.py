@@ -18,6 +18,13 @@ def main():
     run_parser = subparsers.add_parser("run", help="Run ingestion pipeline")
     run_parser.add_argument("--all-time", action="store_true", help="Include jobs older than 24 hours")
     run_parser.add_argument("--concurrency", type=int, default=5, help="Concurrent workers")
+    run_parser.add_argument("--shard-index", type=int, default=0, help="Deterministic shard index (0-based)")
+    run_parser.add_argument("--shard-count", type=int, default=1, help="Total deterministic shards")
+
+    # Command: serve
+    serve_parser = subparsers.add_parser("serve", help="Run public & candidate JobOps API server")
+    serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host")
+    serve_parser.add_argument("--port", type=int, default=8000, help="Bind port")
 
     # Command: test-adapter
     test_parser = subparsers.add_parser("test-adapter", help="Test an ATS adapter for a single company")
@@ -66,9 +73,21 @@ def main():
 
     if args.command == "run":
         collector = JobCollector()
-        results = asyncio.run(collector.run(strict_24h=not args.all_time, concurrency=args.concurrency))
+        results = asyncio.run(
+            collector.run(
+                strict_24h=not args.all_time,
+                concurrency=args.concurrency,
+                shard_index=args.shard_index,
+                shard_count=args.shard_count,
+            )
+        )
         print("\n--- INGESTION SUMMARY ---")
         print(json.dumps(results, indent=2))
+
+    elif args.command == "serve":
+        from engine.api.server import run_api_server
+        print(f"Starting JobOps API server on http://{args.host}:{args.port}")
+        run_api_server(host=args.host, port=args.port)
 
     elif args.command == "test-adapter":
         adapter = get_adapter(args.provider)
@@ -86,8 +105,27 @@ def main():
         async def run_test():
             import httpx
             async with httpx.AsyncClient(timeout=20.0) as client:
-                jobs = await adapter.fetch_jobs(company, client)
-                print(f"Found {len(jobs)} jobs for {args.name} via {args.provider}.")
+                res = await adapter.fetch_source(company, client)
+                jobs = res.jobs
+                print(
+                    json.dumps(
+                        {
+                            "company": args.name,
+                            "provider": args.provider,
+                            "status": res.status,
+                            "advertised_count": res.advertised_count,
+                            "raw_listing_count": res.raw_listing_count,
+                            "unique_listing_count": res.unique_listing_count,
+                            "pages_requested": res.pages_requested,
+                            "pages_succeeded": res.pages_succeeded,
+                            "details_requested": res.details_requested,
+                            "details_succeeded": res.details_succeeded,
+                            "pagination_complete": res.pagination_complete,
+                            "error_code": res.error_code,
+                        },
+                        indent=2,
+                    )
+                )
                 for j in jobs[:5]:
                     print(f" - [{j.external_id}] {j.title} | {j.location_raw} | {j.posted_at}")
 
