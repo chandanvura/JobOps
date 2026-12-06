@@ -1,3 +1,4 @@
+import asyncio
 from urllib.parse import urlparse
 
 import httpx
@@ -16,10 +17,17 @@ except ImportError:
 class WorkdayAdapter(BaseATS):
     provider_name = "workday"
 
-    def __init__(self, complete: bool = False, max_pages: int = 1, search_text: str = "India") -> None:
+    def __init__(
+        self,
+        complete: bool = False,
+        max_pages: int = 1,
+        search_text: str = "India",
+        fetch_details: bool = False,
+    ) -> None:
         self.complete = complete
         self.max_pages = max_pages
         self.search_text = search_text
+        self.fetch_details = fetch_details
 
     def _resolve_config(self, company: Company):
         parts = [p.strip() for p in company.ats_identifier.split("|") if p.strip()]
@@ -158,7 +166,7 @@ class WorkdayAdapter(BaseATS):
                             description_text="",
                             description_html="",
                             posted_at=posted_at,
-                            raw_payload={"bulletFields": item.get("bulletFields", [])},
+                            raw_payload={"bulletFields": item.get("bulletFields", []), "externalPath": clean_path},
                         )
                     )
 
@@ -166,10 +174,49 @@ class WorkdayAdapter(BaseATS):
                 if advertised_total and offset >= advertised_total:
                     break
 
+            details_requested = 0
+            details_succeeded = 0
+            details_failed = 0
+            details_complete = True
+
+            if self.fetch_details and results:
+                sem = asyncio.Semaphore(4)
+
+                async def _enrich(job: RawJob) -> None:
+                    nonlocal details_requested, details_succeeded, details_failed
+                    ep = (job.raw_payload or {}).get("externalPath", "")
+                    if not ep:
+                        return
+                    details_requested += 1
+                    detail_url = f"https://{host}/wday/cxs/{tenant}/{site}{ep}"
+                    async with sem:
+                        try:
+                            if HAS_CURL_CFFI:
+                                async with CurlAsyncSession(impersonate="chrome124", timeout=15.0) as d_sess:
+                                    d_resp = await d_sess.get(detail_url, headers={"Accept": "application/json"})
+                            else:
+                                d_resp = await client.get(detail_url, headers={"Accept": "application/json"}, timeout=15.0)
+                            if d_resp.status_code != 200:
+                                details_failed += 1
+                                return
+                            info = d_resp.json().get("jobPostingInfo", {})
+                            desc_html = info.get("jobDescription", "") or ""
+                            if desc_html:
+                                job.description_html = desc_html
+                                job.description_text = self.clean_html(desc_html)
+                            if not job.posted_at and info.get("postedOn"):
+                                job.posted_at = parse_datetime(info.get("postedOn"))
+                            details_succeeded += 1
+                        except (httpx.HTTPError, OSError, ValueError, TypeError, KeyError):
+                            details_failed += 1
+
+                await asyncio.gather(*[_enrich(j) for j in results])
+                details_complete = details_failed == 0
+
             pagination_complete = advertised_total is None or len(results) >= advertised_total or offset >= advertised_total
             final_status = (
                 SourceStatus.VERIFIED_EMPTY if advertised_total == 0 and not results
-                else SourceStatus.VERIFIED_COMPLETE if pagination_complete
+                else SourceStatus.VERIFIED_COMPLETE if (pagination_complete and details_complete)
                 else SourceStatus.PARTIAL
             )
             return SourceResult(
@@ -180,7 +227,11 @@ class WorkdayAdapter(BaseATS):
                 unique_listing_count=len(results),
                 pages_requested=pages_requested,
                 pages_succeeded=pages_succeeded,
+                details_requested=details_requested,
+                details_succeeded=details_succeeded,
+                details_failed=details_failed,
                 pagination_complete=pagination_complete,
+                details_complete=details_complete,
             )
         except (httpx.HTTPError, OSError, ValueError, TypeError, KeyError) as e:
             return SourceResult(
