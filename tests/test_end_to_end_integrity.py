@@ -101,6 +101,17 @@ def test_alert_dispatch_deduplication_and_unsubscribe(tmp_path) -> None:
     _, d1 = api.dispatch_alerts(reg["user_id"])
     assert len(d1["dispatched"]) == 1
     assert d1["dispatched"][0]["job_ids"] == ["co-gh-99"]
+    # Without an explicit notifier, never falsely mark delivered=True
+    assert d1["dispatched"][0]["delivered"] is False
+    assert d1["dispatched"][0]["status"] == "pending_no_provider"
+
+    # With a real notifier, delivery succeeds
+    _, _al2 = api.create_alert(reg["user_id"], {"role": "platform"}, frequency="daily")
+    sent_payloads = []
+    _, d_real = api.dispatch_alerts(reg["user_id"], notifier=lambda p: sent_payloads.append(p) or True)
+    assert len(sent_payloads) == 1
+    assert d_real["dispatched"][0]["delivered"] is True
+    assert d_real["dispatched"][0]["status"] == "delivered"
 
     # Second dispatch must suppress duplicate delivery
     _, d2 = api.dispatch_alerts(reg["user_id"])

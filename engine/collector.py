@@ -185,8 +185,6 @@ class JobCollector:
             city, is_india, work_mode = self.location_normalizer.normalize(
                 raw.location_raw, raw.title, desc_text
             )
-            if not is_india:
-                continue
 
             final_title = sanitize_text(raw.title) or raw.title
             cleaned_desc = sanitize_text(desc_text, strip_boilerplate=True)
@@ -195,7 +193,16 @@ class JobCollector:
                 if len(cleaned_desc) >= 20
                 else f"{final_title} at {company.name}"
             )
-            normalized_city = "Remote India" if city == "Remote" else (city or "India")
+            if city == "Remote":
+                normalized_city = "Remote India" if is_india else "Remote"
+            elif city:
+                normalized_city = city
+            elif is_india:
+                normalized_city = "India"
+            elif (raw.location_raw or "").strip():
+                normalized_city = raw.location_raw.strip()
+            else:
+                normalized_city = "Location not specified"
 
             job = ProcessedJob(
                 id=job_id,

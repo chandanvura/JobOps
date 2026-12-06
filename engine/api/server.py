@@ -78,6 +78,7 @@ class JobOpsAPI:
                     alert_id TEXT NOT NULL,
                     job_id TEXT NOT NULL,
                     delivered_at INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending_no_provider',
                     PRIMARY KEY (alert_id, job_id)
                 );
                 """
@@ -270,8 +271,19 @@ class JobOpsAPI:
                         new_ids.append(j["id"])
                 if new_ids:
                     payload = {"alert_id": al["id"], "user_id": user_id, "job_ids": new_ids}
-                    delivered = notifier(payload) if callable(notifier) else True
-                    dispatched.append({**payload, "delivered": bool(delivered)})
+                    if callable(notifier):
+                        ok = bool(notifier(payload))
+                        delivery_status = "delivered" if ok else "failed"
+                    else:
+                        ok = False
+                        delivery_status = "pending_no_provider"
+                    conn.execute(
+                        "UPDATE alert_deliveries SET status = ? WHERE alert_id = ? AND job_id IN ({})".format(
+                            ",".join("?" for _ in new_ids)
+                        ),
+                        [delivery_status, al["id"], *new_ids],
+                    )
+                    dispatched.append({**payload, "delivered": ok, "status": delivery_status})
         return 200, {"dispatched": dispatched}
 
     def submit_feedback(self, user_id: str | None, job_id: str, reason: str, details: str = "") -> tuple[int, dict[str, Any]]:
@@ -306,9 +318,19 @@ def run_api_server(host: str = "127.0.0.1", port: int = 8000, db_path: Path = DE
             raw = json.dumps(body).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", os.environ.get("JOBOPS_CORS_ORIGIN", "*"))
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+
+        def do_OPTIONS(self) -> None:
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", os.environ.get("JOBOPS_CORS_ORIGIN", "*"))
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+            self.end_headers()
 
         def _auth_user(self) -> str | None:
             auth = self.headers.get("Authorization", "")
