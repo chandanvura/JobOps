@@ -2,7 +2,12 @@ from datetime import UTC, datetime
 
 import httpx
 
-from engine.adapters.base import BaseATS
+from engine.adapters.base import (
+    BaseATS,
+    SourceResult,
+    SourceStatus,
+    classify_http_status,
+)
 from engine.models import Company, RawJob
 
 
@@ -10,16 +15,36 @@ class LeverAdapter(BaseATS):
     provider_name = "lever"
 
     async def fetch_jobs(self, company: Company, client: httpx.AsyncClient) -> list[RawJob]:
+        return (await self.fetch_source(company, client)).jobs
+
+    async def fetch_source(self, company: Company, client: httpx.AsyncClient) -> SourceResult:
         site_token = company.ats_identifier.strip()
         url = f"https://api.lever.co/v0/postings/{site_token}?mode=json"
 
         response = await client.get(url, timeout=20.0)
         if response.status_code != 200:
-            return []
+            return SourceResult(
+                status=classify_http_status(response.status_code),
+                pages_requested=1,
+                pages_succeeded=0,
+                pagination_complete=False,
+                error_code=f"HTTP_{response.status_code}",
+                error_message=f"Lever returned HTTP {response.status_code}",
+            )
 
-        postings = response.json()
-        if not isinstance(postings, list):
-            return []
+        try:
+            postings = response.json()
+            if not isinstance(postings, list):
+                raise TypeError("Expected list response from Lever")
+        except (ValueError, TypeError) as e:
+            return SourceResult(
+                status=SourceStatus.SCHEMA_CHANGED,
+                pages_requested=1,
+                pages_succeeded=0,
+                pagination_complete=False,
+                error_code="INVALID_SCHEMA",
+                error_message=str(e),
+            )
 
         results: list[RawJob] = []
 
@@ -60,4 +85,13 @@ class LeverAdapter(BaseATS):
                 )
             )
 
-        return results
+        return SourceResult(
+            jobs=results,
+            status=SourceStatus.VERIFIED_COMPLETE if results else SourceStatus.VERIFIED_EMPTY,
+            advertised_count=len(postings),
+            raw_listing_count=len(postings),
+            unique_listing_count=len({j.external_id for j in results}),
+            pages_requested=1,
+            pages_succeeded=1,
+            pagination_complete=True,
+        )

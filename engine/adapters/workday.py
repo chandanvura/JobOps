@@ -128,7 +128,12 @@ class WorkdayAdapter(BaseATS):
                     )
 
                 pages_succeeded += 1
-                advertised_total = int(data.get("total") or 0)
+                raw_total = data.get("total")
+                if raw_total is not None:
+                    try:
+                        advertised_total = int(raw_total)
+                    except (TypeError, ValueError):
+                        advertised_total = None
                 postings = data.get("jobPostings", [])
                 if not postings:
                     break
@@ -136,12 +141,12 @@ class WorkdayAdapter(BaseATS):
                 for item in postings:
                     raw_count += 1
                     title = item.get("title", "").strip()
-                    if not title:
+                    external_path = str(item.get("externalPath", "")).strip()
+                    if not title or not external_path:
                         continue
 
-                    external_path = item.get("externalPath", "")
-                    job_id = external_path.strip("/").split("/")[-1] if external_path else title
-                    if job_id in seen_ids:
+                    job_id = external_path.strip("/").split("/")[-1]
+                    if not job_id or job_id in seen_ids:
                         continue
                     seen_ids.add(job_id)
 
@@ -207,7 +212,10 @@ class WorkdayAdapter(BaseATS):
                 await asyncio.gather(*[_enrich(j) for j in results])
                 details_complete = details_failed == 0
 
-            pagination_complete = advertised_total is None or len(results) >= advertised_total or offset >= advertised_total
+            pagination_complete = (
+                advertised_total is not None
+                and (len(results) >= advertised_total or offset >= advertised_total)
+            )
             final_status = (
                 SourceStatus.VERIFIED_EMPTY if advertised_total == 0 and not results
                 else SourceStatus.VERIFIED_COMPLETE if (pagination_complete and details_complete)

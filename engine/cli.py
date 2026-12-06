@@ -20,6 +20,14 @@ def main():
     run_parser.add_argument("--concurrency", type=int, default=5, help="Concurrent workers")
     run_parser.add_argument("--shard-index", type=int, default=0, help="Deterministic shard index (0-based)")
     run_parser.add_argument("--shard-count", type=int, default=1, help="Total deterministic shards")
+    run_parser.add_argument("--shard-output", default="", help="Optional JSON path to write shard summary artifact")
+
+    # Command: finalize-shards
+    fin_parser = subparsers.add_parser("finalize-shards", help="Validate all expected shard artifacts and finalize export")
+    fin_parser.add_argument("--shards-dir", required=True, help="Directory containing shard-<index>.json files")
+    fin_parser.add_argument("--expected-shards", type=int, required=True, help="Expected shard count")
+    fin_parser.add_argument("--output", default="web/public/jobs.json", help="Output catalog path")
+    fin_parser.add_argument("--force", action="store_true", help="Bypass LKG drop guard")
 
     # Command: serve
     serve_parser = subparsers.add_parser("serve", help="Run public & candidate JobOps API server")
@@ -83,6 +91,34 @@ def main():
         )
         print("\n--- INGESTION SUMMARY ---")
         print(json.dumps(results, indent=2))
+        if args.shard_output:
+            shard_path = Path(args.shard_output)
+            shard_path.parent.mkdir(parents=True, exist_ok=True)
+            shard_payload = {
+                "shard_index": args.shard_index,
+                "shard_count": args.shard_count,
+                "summary": results,
+            }
+            shard_path.write_text(json.dumps(shard_payload, indent=2), encoding="utf-8")
+
+    elif args.command == "finalize-shards":
+        shards_dir = Path(args.shards_dir)
+        missing = [
+            i for i in range(args.expected_shards)
+            if not (shards_dir / f"shard-{i}.json").exists()
+        ]
+        if missing:
+            print(f"ERROR: Missing expected shard artifacts: {missing}. Aborting finalization.")
+            sys.exit(1)
+        shard_summaries = [
+            json.loads((shards_dir / f"shard-{i}.json").read_text(encoding="utf-8"))
+            for i in range(args.expected_shards)
+        ]
+        db = JobDatabase()
+        res = db.export_with_lkg_guard(output_path=Path(args.output), force=args.force)
+        print(json.dumps({"shards_verified": len(shard_summaries), "export": res}, indent=2))
+        if not res.get("exported"):
+            sys.exit(1)
 
     elif args.command == "serve":
         from engine.api.server import run_api_server

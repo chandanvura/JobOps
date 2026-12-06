@@ -14,10 +14,21 @@ class SourceStatus:
     PARTIAL = "PARTIAL"
     RATE_LIMITED = "RATE_LIMITED"
     BLOCKED = "BLOCKED"
+    AUTH_REQUIRED = "AUTH_REQUIRED"
     SCHEMA_CHANGED = "SCHEMA_CHANGED"
     FAILED = "FAILED"
     UNSUPPORTED = "UNSUPPORTED"
     CANCELLED = "CANCELLED"
+
+
+def classify_http_status(status_code: int) -> str:
+    if status_code == 429:
+        return SourceStatus.RATE_LIMITED
+    if status_code == 401:
+        return SourceStatus.AUTH_REQUIRED
+    if status_code == 403:
+        return SourceStatus.BLOCKED
+    return SourceStatus.FAILED
 
 
 @dataclass
@@ -78,7 +89,7 @@ class BaseATS(ABC):
         """Structured source-collection wrapper returning SourceResult."""
         jobs = await self.fetch_jobs(company, client)
         unique_ids = {j.external_id for j in jobs}
-        status = SourceStatus.VERIFIED_COMPLETE if jobs else SourceStatus.VERIFIED_EMPTY
+        status = SourceStatus.PARTIAL if jobs else SourceStatus.VERIFIED_EMPTY
         return SourceResult(
             jobs=jobs,
             status=status,
@@ -86,6 +97,8 @@ class BaseATS(ABC):
             unique_listing_count=len(unique_ids),
             pages_requested=1,
             pages_succeeded=1,
+            pagination_complete=not bool(jobs),
+            coverage_warning="Adapter did not provide pagination completeness evidence" if jobs else None,
         )
 
     @staticmethod
@@ -103,9 +116,11 @@ async def call_adapter_source(adapter: BaseATS, company: Company, client: httpx.
     unique_ids = {j.external_id for j in jobs}
     return SourceResult(
         jobs=jobs,
-        status=SourceStatus.VERIFIED_COMPLETE if jobs else SourceStatus.VERIFIED_EMPTY,
+        status=SourceStatus.PARTIAL if jobs else SourceStatus.VERIFIED_EMPTY,
         raw_listing_count=len(jobs),
         unique_listing_count=len(unique_ids),
         pages_requested=1,
         pages_succeeded=1,
+        pagination_complete=not bool(jobs),
+        coverage_warning="Adapter did not provide pagination completeness evidence" if jobs else None,
     )
