@@ -43,7 +43,7 @@ class WorkdayAdapter(BaseATS):
             "appliedFacets": {},
             "limit": 20,
             "offset": 0,
-            "searchText": "",
+            "searchText": "India",
         }
 
         headers = {
