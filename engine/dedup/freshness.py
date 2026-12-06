@@ -49,9 +49,10 @@ def evaluate_freshness(posted_at: datetime | None, max_hours: float = 24.0) -> t
     now = datetime.now(UTC)
     diff = (now - posted_at).total_seconds() / 3600.0
 
-    if diff < 0:
-        return True, 0.0
+    # Reject materially future timestamps (> 15 minutes ahead)
+    if diff < -0.25:
+        return False, None
 
-    rounded_diff = round(diff, 1)
-    is_fresh = rounded_diff <= max_hours
-    return is_fresh, rounded_diff
+    clamped_diff = max(0.0, diff)
+    is_fresh = clamped_diff <= max_hours
+    return is_fresh, round(clamped_diff, 1)

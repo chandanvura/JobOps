@@ -20,7 +20,9 @@ _greenhouse = GreenhouseAdapter()
 _lever = LeverAdapter()
 _ashby = AshbyAdapter()
 _smartrecruiters = SmartRecruitersAdapter()
-_workday = WorkdayAdapter()
+_workday = WorkdayAdapter(complete=False, max_pages=1, search_text="India")
+_workday_complete = WorkdayAdapter(complete=True, max_pages=25, search_text="")
+_workday_all = WorkdayAdapter(complete=True, max_pages=50, search_text="")
 _recruitee = RecruiteeAdapter()
 _bamboohr = BambooHRAdapter()
 _jobvite = JobviteAdapter()
@@ -37,8 +39,8 @@ ADAPTER_REGISTRY: dict[str, BaseATS] = {
     "ashby": _ashby,
     "smartrecruiters": _smartrecruiters,
     "workday": _workday,
-    "workday_complete": _workday,
-    "workday_all": _workday,
+    "workday_complete": _workday_complete,
+    "workday_all": _workday_all,
     "recruitee": _recruitee,
     "bamboohr": _bamboohr,
     "jobvite": _jobvite,

@@ -108,11 +108,11 @@ class JobCollector:
             if strict_24h and raw.posted_at is not None and not is_fresh:
                 continue
 
-            # If no explicit date was provided by ATS API, synthesize posted_at as now_utc
+            # If no explicit date was provided by ATS API, do NOT fabricate freshness
             effective_posted_at = raw.posted_at or now_utc
             if raw.posted_at is None:
-                is_fresh = True
-                hours_ago = 0.0
+                is_fresh = False
+                hours_ago = None
 
             # Stage 2: Entity Extraction & Role Categorization
             role_cat, role_label = self.role_classifier.classify(raw.title, desc_text)

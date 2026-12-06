@@ -16,6 +16,11 @@ except ImportError:
 class WorkdayAdapter(BaseATS):
     provider_name = "workday"
 
+    def __init__(self, complete: bool = False, max_pages: int = 1, search_text: str = "India") -> None:
+        self.complete = complete
+        self.max_pages = max_pages
+        self.search_text = search_text
+
     def _resolve_config(self, company: Company):
         parts = [p.strip() for p in company.ats_identifier.split("|") if p.strip()]
         parsed = urlparse(company.careers_url or "")
@@ -39,13 +44,6 @@ class WorkdayAdapter(BaseATS):
 
         url = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
 
-        payload = {
-            "appliedFacets": {},
-            "limit": 20,
-            "offset": 0,
-            "searchText": "India",
-        }
-
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
@@ -53,54 +51,76 @@ class WorkdayAdapter(BaseATS):
         }
 
         results: list[RawJob] = []
+        seen_ids: set[str] = set()
+        limit = 20
+        offset = 0
+        pages_fetched = 0
 
         try:
-            # Use curl_cffi for browser TLS/JA3 impersonation to bypass Cloudflare 429
-            if HAS_CURL_CFFI:
-                async with CurlAsyncSession(impersonate="chrome124", timeout=20.0) as session:
-                    response = await session.post(url, json=payload, headers=headers)
+            while pages_fetched < self.max_pages:
+                payload = {
+                    "appliedFacets": {},
+                    "limit": limit,
+                    "offset": offset,
+                    "searchText": self.search_text,
+                }
+                # Use curl_cffi for browser TLS/JA3 impersonation to bypass Cloudflare 429
+                if HAS_CURL_CFFI:
+                    async with CurlAsyncSession(impersonate="chrome124", timeout=20.0) as session:
+                        response = await session.post(url, json=payload, headers=headers)
+                        if response.status_code != 200:
+                            break
+                        data = response.json()
+                else:
+                    response = await client.post(url, json=payload, headers=headers, timeout=20.0)
                     if response.status_code != 200:
-                        return []
+                        break
                     data = response.json()
-            else:
-                response = await client.post(url, json=payload, headers=headers, timeout=20.0)
-                if response.status_code != 200:
-                    return []
-                data = response.json()
 
-            postings = data.get("jobPostings", [])
+                pages_fetched += 1
+                total = int(data.get("total") or 0)
+                postings = data.get("jobPostings", [])
+                if not postings:
+                    break
 
-            for item in postings:
-                title = item.get("title", "").strip()
-                if not title:
-                    continue
+                for item in postings:
+                    title = item.get("title", "").strip()
+                    if not title:
+                        continue
 
-                external_path = item.get("externalPath", "")
-                job_id = external_path.strip("/").split("/")[-1] if external_path else title
+                    external_path = item.get("externalPath", "")
+                    job_id = external_path.strip("/").split("/")[-1] if external_path else title
+                    if job_id in seen_ids:
+                        continue
+                    seen_ids.add(job_id)
 
-                loc_str = item.get("locationsText", "")
-                posted_str = item.get("postedOn", "")
-                posted_at = parse_datetime(posted_str)
+                    loc_str = item.get("locationsText", "")
+                    posted_str = item.get("postedOn", "")
+                    posted_at = parse_datetime(posted_str)
 
-                clean_path = external_path if external_path.startswith("/") else f"/{external_path}"
-                job_url = f"https://{host}/en-US/{site}{clean_path}" if external_path else company.careers_url or ""
+                    clean_path = external_path if external_path.startswith("/") else f"/{external_path}"
+                    job_url = f"https://{host}/en-US/{site}{clean_path}" if external_path else company.careers_url or ""
 
-                results.append(
-                    RawJob(
-                        external_id=job_id,
-                        company_id=company.id,
-                        company_name=company.name,
-                        ats_provider=self.provider_name,
-                        title=title,
-                        job_url=job_url,
-                        location_raw=loc_str,
-                        description_text="",
-                        description_html="",
-                        posted_at=posted_at,
-                        raw_payload={"bulletFields": item.get("bulletFields", [])},
+                    results.append(
+                        RawJob(
+                            external_id=job_id,
+                            company_id=company.id,
+                            company_name=company.name,
+                            ats_provider=self.provider_name,
+                            title=title,
+                            job_url=job_url,
+                            location_raw=loc_str,
+                            description_text="",
+                            description_html="",
+                            posted_at=posted_at,
+                            raw_payload={"bulletFields": item.get("bulletFields", [])},
+                        )
                     )
-                )
+
+                offset += limit
+                if total and offset >= total:
+                    break
         except (httpx.HTTPError, OSError, ValueError, TypeError, KeyError):
-            return []
+            return results
 
         return results
