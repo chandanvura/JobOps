@@ -85,18 +85,19 @@ export function formatLocation(city: string | null | undefined, rawLocation: str
     }
   }
 
-  return "India";
+  return "Location not specified";
 }
 
 /**
- * Standardizes work arrangement into Remote, Hybrid, or On-site.
+ * Standardizes work arrangement into Remote, Hybrid, On-site, or Not specified.
  */
-export function formatWorkMode(mode: string | null | undefined): "Remote" | "Hybrid" | "On-site" {
-  if (!mode) return "On-site";
+export function formatWorkMode(mode: string | null | undefined): "Remote" | "Hybrid" | "On-site" | "Not specified" {
+  if (!mode) return "Not specified";
   const m = mode.toLowerCase().trim();
   if (m === "remote") return "Remote";
   if (m === "hybrid") return "Hybrid";
-  return "On-site";
+  if (m === "onsite" || m === "on-site") return "On-site";
+  return "Not specified";
 }
 
 export interface RelevanceScoreResult {
