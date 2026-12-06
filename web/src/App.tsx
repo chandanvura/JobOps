@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { matchJobSearch, matchJobExperience, matchJobCity, calculateRelevanceScore, cleanJobText } from "./utils/jobUtils";
 import { jobOpsApi } from "./services/apiClient";
+import { AuthModal } from "./components/AuthModal";
 
 const ALLOWED_SORTS = [
   "newest",
@@ -210,6 +211,21 @@ export const App: React.FC = () => {
 
   const [isFetchModalOpen, setIsFetchModalOpen] = useState(false);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem("jobops_auth_token");
+    } catch {
+      return null;
+    }
+  });
+  const [authEmail, setAuthEmail] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem("jobops_auth_email");
+    } catch {
+      return null;
+    }
+  });
   const [isFetching, setIsFetching] = useState(false);
   const [currentPage, setCurrentPage] = useState(initialUrlParams.page);
   const pageSize = 24;
@@ -1250,6 +1266,29 @@ export const App: React.FC = () => {
           onClose={() => setSelectedJob(null)}
           isSaved={selectedJob ? savedJobIdSet.has(selectedJob.id) : false}
           onToggleSave={toggleSaveJob}
+        />
+
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          authToken={authToken}
+          authEmail={authEmail}
+          onAuthSuccess={(token, email) => {
+            setAuthToken(token);
+            setAuthEmail(email);
+            try {
+              sessionStorage.setItem("jobops_auth_token", token);
+              sessionStorage.setItem("jobops_auth_email", email);
+            } catch {}
+          }}
+          onLogout={() => {
+            setAuthToken(null);
+            setAuthEmail(null);
+            try {
+              sessionStorage.removeItem("jobops_auth_token");
+              sessionStorage.removeItem("jobops_auth_email");
+            } catch {}
+          }}
         />
 
         <FetchTriggerModal
