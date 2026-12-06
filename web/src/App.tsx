@@ -240,8 +240,8 @@ export const App: React.FC = () => {
           setSavedJobIds(savedRes.saved_jobs.map((s) => s.job_id));
         }
         const prefs = prefRes?.preferences as Record<string, unknown> | undefined;
-        if (prefs && Array.isArray(prefs.roles)) {
-          setSelectedRoles(prefs.roles.map(String));
+        if (prefs && Array.isArray(prefs.roles) && prefs.roles.length > 0) {
+          setSearchQuery((prev) => prev || String(prefs.roles?.[0] || ""));
         }
       })
       .catch(() => {
