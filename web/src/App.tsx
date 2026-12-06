@@ -230,11 +230,18 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!authToken || !jobOpsApi.isConfigured()) return;
     let cancelled = false;
-    jobOpsApi
-      .listSavedJobs(authToken)
-      .then((res) => {
-        if (!cancelled && Array.isArray(res.saved_jobs)) {
-          setSavedJobIds(res.saved_jobs.map((s) => s.job_id));
+    Promise.all([
+      jobOpsApi.listSavedJobs(authToken),
+      jobOpsApi.getPreferences(authToken),
+    ])
+      .then(([savedRes, prefRes]) => {
+        if (cancelled) return;
+        if (Array.isArray(savedRes.saved_jobs)) {
+          setSavedJobIds(savedRes.saved_jobs.map((s) => s.job_id));
+        }
+        const prefs = prefRes?.preferences as Record<string, unknown> | undefined;
+        if (prefs && Array.isArray(prefs.roles)) {
+          setSelectedRoles(prefs.roles.map(String));
         }
       })
       .catch(() => {
@@ -1329,6 +1336,9 @@ export const App: React.FC = () => {
           savedJobs={savedJobs}
           onRemove={(id) => {
             const removedJob = jobs.find((j) => j.id === id);
+            if (authToken && jobOpsApi.isConfigured()) {
+              jobOpsApi.deleteSavedJob(authToken, id).catch(() => {});
+            }
             setSavedJobIds((prev) => {
               const next = prev.filter((item) => item !== id);
               try {
