@@ -16,6 +16,7 @@ class PhenomAdapter(BaseATS):
     Queries the official /widgets search endpoint using refNum.
     """
     provider_name = "phenom"
+    supports_complete_fetch = True
 
     async def fetch_jobs(self, company: Company, client: httpx.AsyncClient) -> list[RawJob]:
         if not company.careers_url:

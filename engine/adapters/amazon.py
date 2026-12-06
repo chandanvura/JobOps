@@ -15,6 +15,7 @@ class AmazonAdapter(BaseATS):
     Endpoint: https://www.amazon.jobs/en/search.json
     """
     provider_name = "amazon"
+    supports_complete_fetch = True
 
     async def fetch_jobs(self, company: Company, client: httpx.AsyncClient) -> list[RawJob]:
         api_url = "https://www.amazon.jobs/en/search.json"

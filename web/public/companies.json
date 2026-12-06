@@ -1740,7 +1740,7 @@
   {
     "id": "baxter-india",
     "name": "Baxter Innovation & Development India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://jobs.baxter.com/",
     "careers_url": "https://jobs.baxter.com/",
     "priority": 5,
@@ -1965,7 +1965,7 @@
   {
     "id": "biogen-india",
     "name": "Biogen India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://careers.biogen.com/",
     "careers_url": "https://www.biogen.com/careers.html",
     "priority": 5,
@@ -2116,7 +2116,7 @@
   {
     "id": "bmw-techworks-india",
     "name": "BMW Group TechWorks India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://bmwgroup.jobs/in",
     "careers_url": "https://www.bmwgroup.jobs/in/en.html",
     "priority": 5,
@@ -2245,7 +2245,7 @@
   {
     "id": "booking-holdings-coe",
     "name": "Booking Holdings COE India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://careers.bookingholdings.com/",
     "careers_url": "https://www.bookingholdings.com/",
     "priority": 5,
@@ -2819,7 +2819,7 @@
   {
     "id": "carrier-india-rd",
     "name": "Carrier India R&D",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://jobs.carrier.com/",
     "careers_url": "https://jobs.carrier.com/",
     "priority": 5,
@@ -3962,7 +3962,7 @@
   {
     "id": "danaher-idc",
     "name": "Danaher India Development Center",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://jobs.danaher.com/",
     "careers_url": "https://jobs.danaher.com/",
     "priority": 5,
@@ -4222,7 +4222,7 @@
   {
     "id": "delta-air-lines-gdc",
     "name": "Delta Air Lines GDC India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://www.deltajobs.net/",
     "careers_url": "https://www.delta.com/us/en/careers/overview",
     "priority": 5,
@@ -5566,7 +5566,7 @@
   {
     "id": "fis-global-india",
     "name": "FIS Global India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://careers.fisglobal.com/",
     "careers_url": "https://careers.fisglobal.com/",
     "priority": 5,
@@ -5928,7 +5928,7 @@
   {
     "id": "general-mills-india",
     "name": "General Mills India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://careers.generalmills.com/",
     "careers_url": "https://careers.generalmills.com/",
     "priority": 5,
@@ -6002,7 +6002,7 @@
   {
     "id": "gilead-sciences-india",
     "name": "Gilead Sciences India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://www.gilead.com/careers",
     "careers_url": "https://www.gilead.com/careers",
     "priority": 5,
@@ -6798,7 +6798,7 @@
   {
     "id": "illumina-india",
     "name": "Illumina India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://www.illumina.com/company/careers.html",
     "careers_url": "https://www.illumina.com/company/careers.html",
     "priority": 5,
@@ -7227,7 +7227,7 @@
   {
     "id": "johnson-controls-india",
     "name": "Johnson Controls India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://www.johnsoncontrols.com/careers",
     "careers_url": "https://www.johnsoncontrols.com/careers",
     "priority": 5,
@@ -7507,7 +7507,7 @@
   {
     "id": "kimberly-clark-india",
     "name": "Kimberly-Clark India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://www.kimberly-clark.com/en-us/careers",
     "careers_url": "https://www.kimberly-clark.com/en-us/careers",
     "priority": 5,
@@ -7696,7 +7696,7 @@
   {
     "id": "kraft-heinz-india",
     "name": "Kraft Heinz India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://careers.kraftheinz.com/",
     "careers_url": "https://careers.kraftheinz.com/",
     "priority": 5,
@@ -8894,7 +8894,7 @@
   {
     "id": "moderna-india",
     "name": "Moderna India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://modernatx.eightfold.ai/careers",
     "careers_url": "https://www.modernatx.com/careers",
     "priority": 5,
@@ -9030,7 +9030,7 @@
   {
     "id": "moodys-analytics-india",
     "name": "Moody's Analytics India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://careers.moodys.com/",
     "careers_url": "https://careers.moodys.com/",
     "priority": 5,
@@ -9401,7 +9401,7 @@
   {
     "id": "ncr-voyix-india",
     "name": "NCR Voyix India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://www.ncrvoyix.com/careers",
     "careers_url": "https://www.ncrvoyix.com/careers",
     "priority": 5,
@@ -10935,7 +10935,7 @@
   {
     "id": "prudential-pgim-india",
     "name": "Prudential / PGIM India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://jobs.prudential.com/",
     "careers_url": "https://www.pgim.com/careers",
     "priority": 5,
@@ -14062,7 +14062,7 @@
   {
     "id": "unilever-hul-tech",
     "name": "Unilever (HUL Tech)",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://careers.unilever.com/",
     "careers_url": "https://careers.unilever.com/",
     "priority": 5,
@@ -14414,7 +14414,7 @@
   {
     "id": "vertex-pharma-india",
     "name": "Vertex Pharmaceuticals India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://www.vrtx.com/careers",
     "careers_url": "https://www.vrtx.com/careers",
     "priority": 5,
@@ -14670,7 +14670,7 @@
   {
     "id": "waters-corporation-india",
     "name": "Waters Corporation India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://www.waters.com/careers",
     "careers_url": "https://www.waters.com/careers",
     "priority": 5,
@@ -14971,7 +14971,7 @@
   {
     "id": "worldline-india",
     "name": "Worldline India",
-    "ats_provider": "workday",
+    "ats_provider": "custom",
     "ats_identifier": "https://worldline.com/en/home/careers.html",
     "careers_url": "https://worldline.com/en/home/careers.html",
     "priority": 5,

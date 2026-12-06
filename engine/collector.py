@@ -256,6 +256,7 @@ class JobCollector:
         all_new_jobs: list[ProcessedJob] = []
 
         semaphore = asyncio.Semaphore(concurrency)
+        workday_semaphore = asyncio.Semaphore(4)
         limits = httpx.Limits(max_keepalive_connections=25, max_connections=60)
         headers = {
             "User-Agent": (
@@ -278,7 +279,9 @@ class JobCollector:
                 provider = comp.ats_provider
                 bucket = adapter_stats.setdefault(provider, {"checked": 0, "ok": 0, "errors": 0, "jobs": 0})
                 bucket["checked"] += 1
-                async with semaphore:
+
+                async def _run_company():
+                    nonlocal ok_companies, err_companies
                     try:
                         jobs = await self.collect_from_company(comp, client, strict_24h=strict_24h)
                         if self._last_company_ok.get(comp.id, True):
@@ -296,6 +299,12 @@ class JobCollector:
                         err_companies += 1
                         logger.debug(f"[{comp.name}] Collection exception: {e}")
                         return []
+
+                async with semaphore:
+                    if provider.startswith("workday"):
+                        async with workday_semaphore:
+                            return await _run_company()
+                    return await _run_company()
 
             tasks = [worker(c) for c in companies]
             results = await asyncio.gather(*tasks)

@@ -8,6 +8,7 @@ from engine.models import Company, RawJob
 
 class SmartRecruitersAdapter(BaseATS):
     provider_name = "smartrecruiters"
+    supports_complete_fetch = True
 
     async def fetch_jobs(self, company: Company, client: httpx.AsyncClient) -> list[RawJob]:
         identifier = company.ats_identifier.strip()

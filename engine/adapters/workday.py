@@ -25,7 +25,12 @@ class WorkdayAdapter(BaseATS):
         self.fetch_details = fetch_details
 
     def _resolve_config(self, company: Company):
-        parts = [p.strip() for p in company.ats_identifier.split("|") if p.strip()]
+        raw_ident = (company.ats_identifier or "").strip()
+        if raw_ident.startswith(("http://", "https://")) and "myworkdayjobs.com" not in raw_ident:
+            return "", "", ""
+
+        sep = "|" if "|" in raw_ident else "/"
+        parts = [p.strip() for p in raw_ident.split(sep) if p.strip()]
         parsed = urlparse(company.careers_url or "")
         hostname = parsed.hostname or ""
 
@@ -35,7 +40,8 @@ class WorkdayAdapter(BaseATS):
             site = parts[2] if len(parts) > 2 else "careers"
             return host, tenant, site
 
-        host = hostname or (f"{parts[0]}.wd3.myworkdayjobs.com" if parts else "")
+        wd_host = hostname if "myworkdayjobs.com" in hostname else ""
+        host = wd_host or (f"{parts[0]}.wd3.myworkdayjobs.com" if parts else "")
         tenant = parts[0] if parts else (hostname.split(".")[0] if "." in hostname else "careers")
         site = parts[1] if len(parts) > 1 else "careers"
         return host, tenant, site

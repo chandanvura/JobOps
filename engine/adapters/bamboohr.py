@@ -7,6 +7,7 @@ from engine.models import Company, RawJob
 
 class BambooHRAdapter(BaseATS):
     provider_name = "bamboohr"
+    supports_complete_fetch = True
 
     async def fetch_jobs(self, company: Company, client: httpx.AsyncClient) -> list[RawJob]:
         subdomain = company.ats_identifier.strip()

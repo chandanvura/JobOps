@@ -9,6 +9,7 @@ from engine.models import Company, RawJob
 
 class OracleAdapter(BaseATS):
     provider_name = "oracle"
+    supports_complete_fetch = True
 
     async def fetch_jobs(self, company: Company, client: httpx.AsyncClient) -> list[RawJob]:
         parts = [p.strip() for p in (company.ats_identifier or "").split("|") if p.strip()]

@@ -80,6 +80,7 @@ class BaseATS(ABC):
     """Abstract Base Class for all ATS Adapters."""
 
     provider_name: str = "base"
+    supports_complete_fetch: bool = False
 
     @abstractmethod
     async def fetch_jobs(self, company: Company, client: httpx.AsyncClient) -> list[RawJob]:
@@ -89,16 +90,26 @@ class BaseATS(ABC):
         """Structured source-collection wrapper returning SourceResult."""
         jobs = await self.fetch_jobs(company, client)
         unique_ids = {j.external_id for j in jobs}
-        status = SourceStatus.PARTIAL if jobs else SourceStatus.VERIFIED_EMPTY
+        if not jobs:
+            return SourceResult(
+                jobs=[],
+                status=SourceStatus.VERIFIED_EMPTY,
+                raw_listing_count=0,
+                unique_listing_count=0,
+                pages_requested=1,
+                pages_succeeded=1,
+                pagination_complete=True,
+            )
+        is_complete = bool(getattr(self, "supports_complete_fetch", False))
         return SourceResult(
             jobs=jobs,
-            status=status,
+            status=SourceStatus.VERIFIED_COMPLETE if is_complete else SourceStatus.PARTIAL,
             raw_listing_count=len(jobs),
             unique_listing_count=len(unique_ids),
             pages_requested=1,
             pages_succeeded=1,
-            pagination_complete=not bool(jobs),
-            coverage_warning="Adapter did not provide pagination completeness evidence" if jobs else None,
+            pagination_complete=is_complete,
+            coverage_warning=None if is_complete else "Adapter did not provide pagination completeness evidence",
         )
 
     @staticmethod

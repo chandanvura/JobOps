@@ -20,6 +20,7 @@ class EightfoldAdapter(BaseATS):
     Visits the career homepage to establish session cookies, then queries the PCSX search API.
     """
     provider_name = "eightfold"
+    supports_complete_fetch = True
 
     async def fetch_jobs(self, company: Company, client: httpx.AsyncClient) -> list[RawJob]:
         parts = company.ats_identifier.split("|")
