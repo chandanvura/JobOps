@@ -221,7 +221,6 @@ class JobDatabase:
     def save_processed_jobs(self, jobs: list[ProcessedJob]) -> int:
         if not jobs:
             return 0
-        now_str = datetime.now(UTC).isoformat()
         rows = [
             (
                 job.id,
@@ -249,7 +248,6 @@ class JobDatabase:
                 job.last_seen_at.isoformat(),
                 1,
                 job.summary,
-                now_str,
             )
             for job in jobs
         ]
@@ -267,7 +265,17 @@ class JobDatabase:
                     first_seen_at, last_seen_at, is_active, summary
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
-                    last_seen_at = ?,
+                    title = excluded.title,
+                    job_url = excluded.job_url,
+                    location_raw = excluded.location_raw,
+                    city = excluded.city,
+                    work_mode = excluded.work_mode,
+                    skills = excluded.skills,
+                    posted_at = COALESCE(excluded.posted_at, jobs.posted_at),
+                    age_hours = excluded.age_hours,
+                    is_fresh_24h = excluded.is_fresh_24h,
+                    last_seen_at = excluded.last_seen_at,
+                    summary = excluded.summary,
                     is_active = 1
                 """,
                 rows,

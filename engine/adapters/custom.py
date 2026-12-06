@@ -1,10 +1,11 @@
+import hashlib
 import json
 import logging
 import re
 
 import httpx
 
-from engine.adapters.base import BaseATS
+from engine.adapters.base import BaseATS, SourceResult, SourceStatus
 from engine.dedup.freshness import parse_datetime
 from engine.models import Company, RawJob
 
@@ -73,38 +74,74 @@ class CustomAdapter(BaseATS):
             sub_comp = company.model_copy(update={"ats_identifier": token})
             return await AshbyAdapter().fetch_jobs(sub_comp, client)
 
-        # 4. Check for JSON-LD JobPosting schemas
+        # 4. Check for JSON-LD JobPosting schemas (supports arrays, @graph, @type lists, multi-location)
         results: list[RawJob] = []
-        json_ld_blocks = re.findall(r'<script[^>]*type=[\'"]application/ld\+json[\'"][^>]*>(.*?)</script>', html, re.DOTALL | re.IGNORECASE)
+        json_ld_blocks = re.findall(
+            r'<script[^>]*type=[\'"]application/ld\+json[\'"][^>]*>(.*?)</script>',
+            html,
+            re.DOTALL | re.IGNORECASE,
+        )
 
         for block in json_ld_blocks:
             try:
                 data = json.loads(block.strip())
-                items = data if isinstance(data, list) else [data]
+                raw_items = data if isinstance(data, list) else [data]
+                items: list[dict] = []
+                for entry in raw_items:
+                    if isinstance(entry, dict) and isinstance(entry.get("@graph"), list):
+                        items.extend(g for g in entry["@graph"] if isinstance(g, dict))
+                    elif isinstance(entry, dict):
+                        items.append(entry)
+
                 for item in items:
-                    if item.get("@type") == "JobPosting":
-                        title = item.get("title", "").strip()
-                        if not title:
-                            continue
-                        job_id = str(item.get("identifier", {}).get("value") or title)
-                        raw_desc = item.get("description", "")
-                        clean_desc = self.clean_html(raw_desc)
+                    item_type = item.get("@type")
+                    is_job_posting = (
+                        item_type == "JobPosting"
+                        or (isinstance(item_type, list) and "JobPosting" in item_type)
+                    )
+                    if not is_job_posting:
+                        continue
 
-                        job_url = item.get("url") or company.careers_url
-                        posted_at = parse_datetime(item.get("datePosted"))
+                    title = str(item.get("title", "")).strip()
+                    if not title:
+                        continue
 
-                        loc = item.get("jobLocation", {})
-                        address = loc.get("address", {}) if isinstance(loc, dict) else {}
-                        loc_str = address.get("addressLocality", "") or address.get("addressCountry", "") or ""
+                    job_url = str(item.get("url") or "").strip()
+                    ident_val = (
+                        item.get("identifier", {}).get("value")
+                        if isinstance(item.get("identifier"), dict)
+                        else item.get("identifier")
+                    )
+                    if ident_val:
+                        job_id = str(ident_val).strip()
+                    elif job_url:
+                        job_id = hashlib.sha256(job_url.encode("utf-8")).hexdigest()[:16]
+                    else:
+                        continue  # Never use job title as unique ID
 
-                        results.append(
+                    raw_desc = str(item.get("description", ""))
+                    clean_desc = self.clean_html(raw_desc)
+                    posted_at = parse_datetime(item.get("datePosted"))
+
+                    loc_raw = item.get("jobLocation")
+                    loc_list = loc_raw if isinstance(loc_raw, list) else ([loc_raw] if loc_raw else [])
+                    loc_parts: list[str] = []
+                    for loc in loc_list:
+                        if isinstance(loc, dict):
+                            address = loc.get("address", {}) if isinstance(loc.get("address"), dict) else {}
+                            part = address.get("addressLocality") or address.get("addressRegion") or address.get("addressCountry") or ""
+                            if part:
+                                loc_parts.append(str(part).strip())
+                    loc_str = "; ".join(dict.fromkeys(loc_parts))
+
+                    results.append(
                             RawJob(
                                 external_id=job_id,
                                 company_id=company.id,
                                 company_name=company.name,
                                 ats_provider=self.provider_name,
                                 title=title,
-                                job_url=job_url,
+                                job_url=job_url or company.careers_url,
                                 location_raw=loc_str,
                                 description_text=clean_desc,
                                 description_html=raw_desc,
@@ -116,3 +153,16 @@ class CustomAdapter(BaseATS):
                 continue
 
         return results
+
+    async def fetch_source(self, company: Company, client: httpx.AsyncClient) -> SourceResult:
+        if not company.careers_url:
+            return SourceResult(status=SourceStatus.UNSUPPORTED, pagination_complete=False, error_code="NO_CAREERS_URL")
+        jobs = await self.fetch_jobs(company, client)
+        return SourceResult(
+            jobs=jobs,
+            status=SourceStatus.VERIFIED_COMPLETE if jobs else SourceStatus.VERIFIED_EMPTY,
+            raw_listing_count=len(jobs),
+            unique_listing_count=len({j.external_id for j in jobs}),
+            pages_requested=1,
+            pages_succeeded=1,
+        )

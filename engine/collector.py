@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import zlib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -89,10 +90,6 @@ class JobCollector:
         for raw in raw_jobs:
             job_id = compute_job_id(company.id, company.ats_provider, raw.external_id)
 
-            # Deduplication: If already seen, skip reprocessing (Zero Overhead!)
-            if self.registry.is_seen(job_id):
-                continue
-
             desc_text = raw.description_text or ""
 
             # Stage 1: Engineering Segregation Filter (discard Sales, HR, Legal, etc.)
@@ -163,8 +160,20 @@ class JobCollector:
 
         return processed
 
-    async def run(self, strict_24h: bool = True, concurrency: int = 10) -> dict[str, Any]:
+    async def run(
+        self,
+        strict_24h: bool = True,
+        concurrency: int = 10,
+        shard_index: int = 0,
+        shard_count: int = 1,
+    ) -> dict[str, Any]:
         companies = self.load_companies()
+        if shard_count > 1:
+            companies = [
+                c
+                for c in companies
+                if (zlib.crc32(c.id.encode("utf-8")) % shard_count) == shard_index
+            ]
         open_circuits = self.db.get_open_circuit_company_ids()
         run_id = self.db.start_ingestion_run(companies_checked=len(companies))
         logger.info(f"Loaded {len(companies)} active companies from registry (open circuits skipped: {len(open_circuits)}).")
