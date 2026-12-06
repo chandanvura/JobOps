@@ -174,6 +174,9 @@ class JobOpsAPI:
     def list_jobs(self, query_params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
         q = (query_params.get("q") or [""])[0].strip().lower()
         city = (query_params.get("city") or [""])[0].strip()
+        role = (query_params.get("role") or [""])[0].strip().lower()
+        work_mode = (query_params.get("work_mode") or [""])[0].strip().lower()
+        experience = (query_params.get("experience") or [""])[0].strip().lower()
         fresh = (query_params.get("fresh") or [""])[0].lower() == "true"
         limit = min(100, max(1, int((query_params.get("limit") or ["25"])[0])))
         offset = max(0, int((query_params.get("offset") or ["0"])[0]))
@@ -187,6 +190,15 @@ class JobOpsAPI:
         if city:
             clauses.append("LOWER(city) = ?")
             params.append(city.lower())
+        if role:
+            clauses.append("LOWER(role_category) = ?")
+            params.append(role)
+        if work_mode:
+            clauses.append("LOWER(work_mode) = ?")
+            params.append(work_mode)
+        if experience:
+            clauses.append("LOWER(experience_level) = ?")
+            params.append(experience)
         if fresh:
             clauses.append("is_fresh_24h = 1")
 
