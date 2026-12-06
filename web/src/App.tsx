@@ -582,9 +582,15 @@ export const App: React.FC = () => {
       } catch {}
 
       if (exists) {
+        if (authToken && jobOpsApi.isConfigured()) {
+          jobOpsApi.deleteSavedJob(authToken, job.id).catch(() => {});
+        }
         addToast("info", `Removed "${cleanJobText(job.title)}" from pipeline.`, undefined, {
           label: "Undo",
           onClick: () => {
+            if (authToken && jobOpsApi.isConfigured()) {
+              jobOpsApi.saveJob(authToken, job.id).catch(() => {});
+            }
             setSavedJobIds((current) => {
               const restored = [...current, job.id];
               try {
@@ -596,6 +602,9 @@ export const App: React.FC = () => {
           },
         });
       } else {
+        if (authToken && jobOpsApi.isConfigured()) {
+          jobOpsApi.saveJob(authToken, job.id).catch(() => {});
+        }
         addToast("success", `Saved "${cleanJobText(job.title)}" at ${job.company_name} to your pipeline.`, "Job Saved");
       }
 
