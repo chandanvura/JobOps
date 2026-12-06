@@ -84,8 +84,8 @@ class ProcessedJob(BaseModel):
 
     # Freshness & Timestamps
     posted_at: datetime | None = None
-    age_hours: float = 0.0
-    is_fresh_24h: bool = True
+    age_hours: float | None = None
+    is_fresh_24h: bool = False
     first_seen_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     last_seen_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     is_active: bool = True

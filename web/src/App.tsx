@@ -27,6 +27,8 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { matchJobSearch, matchJobExperience, matchJobCity, calculateRelevanceScore, cleanJobText } from "./utils/jobUtils";
+import { jobOpsApi } from "./services/apiClient";
+import { AuthModal } from "./components/AuthModal";
 
 const ALLOWED_SORTS = [
   "newest",
@@ -209,6 +211,53 @@ export const App: React.FC = () => {
 
   const [isFetchModalOpen, setIsFetchModalOpen] = useState(false);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem("jobops_auth_token");
+    } catch {
+      return null;
+    }
+  });
+  const [authEmail, setAuthEmail] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem("jobops_auth_email");
+    } catch {
+      return null;
+    }
+  });
+
+  const [_serverPreferences, setServerPreferences] = useState<Record<string, unknown> | null>(null);
+  useEffect(() => {
+    if (!authToken || !jobOpsApi.isConfigured()) return;
+    let cancelled = false;
+    Promise.all([
+      jobOpsApi.listSavedJobs(authToken),
+      jobOpsApi.getPreferences(authToken),
+    ])
+      .then(([savedRes, prefRes]) => {
+        if (cancelled) return;
+        if (Array.isArray(savedRes.saved_jobs)) {
+          setSavedJobIds(savedRes.saved_jobs.map((s) => s.job_id));
+        }
+        if (prefRes?.preferences) {
+          setServerPreferences(prefRes.preferences);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAuthToken(null);
+          setAuthEmail(null);
+          try {
+            sessionStorage.removeItem("jobops_auth_token");
+            sessionStorage.removeItem("jobops_auth_email");
+          } catch {}
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authToken]);
   const [isFetching, setIsFetching] = useState(false);
   const [currentPage, setCurrentPage] = useState(initialUrlParams.page);
   const pageSize = 24;
@@ -443,6 +492,17 @@ export const App: React.FC = () => {
       let loadedCompanies: CompanyItem[] | null = null;
       let loadedTelemetryAt: string | null = null;
 
+      if (jobOpsApi.isConfigured()) {
+        try {
+          const apiData = await jobOpsApi.listJobs({ limit: 100 });
+          if (Array.isArray(apiData.jobs) && apiData.jobs.length > 0) {
+            loadedJobs = apiData.jobs as Job[];
+          }
+        } catch {
+          // Fall back to static catalog if live API is unreachable
+        }
+      }
+
       for (const basePath of candidatePaths) {
         const cleanBase = basePath.endsWith("/") ? basePath : `${basePath}/`;
         try {
@@ -522,9 +582,21 @@ export const App: React.FC = () => {
       } catch {}
 
       if (exists) {
+        if (authToken && jobOpsApi.isConfigured()) {
+          jobOpsApi.deleteSavedJob(authToken, job.id).catch(() => {
+            setSavedJobIds((current) => (current.includes(job.id) ? current : [...current, job.id]));
+            addToast("error", "Failed to remove saved job from server.");
+          });
+        }
         addToast("info", `Removed "${cleanJobText(job.title)}" from pipeline.`, undefined, {
           label: "Undo",
           onClick: () => {
+            if (authToken && jobOpsApi.isConfigured()) {
+              jobOpsApi.saveJob(authToken, job.id).catch(() => {
+                setSavedJobIds((current) => current.filter((id) => id !== job.id));
+                addToast("error", "Failed to restore saved job on server.");
+              });
+            }
             setSavedJobIds((current) => {
               const restored = [...current, job.id];
               try {
@@ -536,6 +608,12 @@ export const App: React.FC = () => {
           },
         });
       } else {
+        if (authToken && jobOpsApi.isConfigured()) {
+          jobOpsApi.saveJob(authToken, job.id).catch(() => {
+            setSavedJobIds((current) => current.filter((id) => id !== job.id));
+            addToast("error", "Failed to save job on server.");
+          });
+        }
         addToast("success", `Saved "${cleanJobText(job.title)}" at ${job.company_name} to your pipeline.`, "Job Saved");
       }
 
@@ -1240,6 +1318,29 @@ export const App: React.FC = () => {
           onToggleSave={toggleSaveJob}
         />
 
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          authToken={authToken}
+          authEmail={authEmail}
+          onAuthSuccess={(token, email) => {
+            setAuthToken(token);
+            setAuthEmail(email);
+            try {
+              sessionStorage.setItem("jobops_auth_token", token);
+              sessionStorage.setItem("jobops_auth_email", email);
+            } catch {}
+          }}
+          onLogout={() => {
+            setAuthToken(null);
+            setAuthEmail(null);
+            try {
+              sessionStorage.removeItem("jobops_auth_token");
+              sessionStorage.removeItem("jobops_auth_email");
+            } catch {}
+          }}
+        />
+
         <FetchTriggerModal
           isOpen={isFetchModalOpen}
           onClose={() => setIsFetchModalOpen(false)}
@@ -1253,6 +1354,9 @@ export const App: React.FC = () => {
           savedJobs={savedJobs}
           onRemove={(id) => {
             const removedJob = jobs.find((j) => j.id === id);
+            if (authToken && jobOpsApi.isConfigured()) {
+              jobOpsApi.deleteSavedJob(authToken, id).catch(() => {});
+            }
             setSavedJobIds((prev) => {
               const next = prev.filter((item) => item !== id);
               try {

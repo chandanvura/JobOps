@@ -38,7 +38,11 @@ def parse_datetime(dt_str: str | None) -> datetime | None:
     return None
 
 
-def evaluate_freshness(posted_at: datetime | None, max_hours: float = 24.0) -> tuple[bool, float | None]:
+def evaluate_freshness(
+    posted_at: datetime | None,
+    max_hours: float = 24.0,
+    now: datetime | None = None,
+) -> tuple[bool, float | None]:
     """
     Evaluates whether a job posting is within the freshness window (default: 24 hours).
     Returns (is_fresh, hours_ago).
@@ -46,12 +50,13 @@ def evaluate_freshness(posted_at: datetime | None, max_hours: float = 24.0) -> t
     if not posted_at:
         return False, None
 
-    now = datetime.now(UTC)
-    diff = (now - posted_at).total_seconds() / 3600.0
+    ref_now = now or datetime.now(UTC)
+    diff = (ref_now - posted_at).total_seconds() / 3600.0
 
-    if diff < 0:
-        return True, 0.0
+    # Reject materially future timestamps (> 15 minutes ahead)
+    if diff < -0.25:
+        return False, None
 
-    rounded_diff = round(diff, 1)
-    is_fresh = rounded_diff <= max_hours
-    return is_fresh, rounded_diff
+    clamped_diff = max(0.0, diff)
+    is_fresh = clamped_diff <= max_hours
+    return is_fresh, round(clamped_diff, 1)

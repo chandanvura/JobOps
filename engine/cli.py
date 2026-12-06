@@ -18,6 +18,21 @@ def main():
     run_parser = subparsers.add_parser("run", help="Run ingestion pipeline")
     run_parser.add_argument("--all-time", action="store_true", help="Include jobs older than 24 hours")
     run_parser.add_argument("--concurrency", type=int, default=5, help="Concurrent workers")
+    run_parser.add_argument("--shard-index", type=int, default=0, help="Deterministic shard index (0-based)")
+    run_parser.add_argument("--shard-count", type=int, default=1, help="Total deterministic shards")
+    run_parser.add_argument("--shard-output", default="", help="Optional JSON path to write shard summary artifact")
+
+    # Command: finalize-shards
+    fin_parser = subparsers.add_parser("finalize-shards", help="Validate all expected shard artifacts and finalize export")
+    fin_parser.add_argument("--shards-dir", required=True, help="Directory containing shard-<index>.json files")
+    fin_parser.add_argument("--expected-shards", type=int, required=True, help="Expected shard count")
+    fin_parser.add_argument("--output", default="web/public/jobs.json", help="Output catalog path")
+    fin_parser.add_argument("--force", action="store_true", help="Bypass LKG drop guard")
+
+    # Command: serve
+    serve_parser = subparsers.add_parser("serve", help="Run public & candidate JobOps API server")
+    serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host")
+    serve_parser.add_argument("--port", type=int, default=8000, help="Bind port")
 
     # Command: test-adapter
     test_parser = subparsers.add_parser("test-adapter", help="Test an ATS adapter for a single company")
@@ -65,10 +80,93 @@ def main():
     args = parser.parse_args()
 
     if args.command == "run":
-        collector = JobCollector()
-        results = asyncio.run(collector.run(strict_24h=not args.all_time, concurrency=args.concurrency))
+        db = JobDatabase(auto_seed=False) if args.shard_output else None
+        collector = JobCollector(db=db)
+        results = asyncio.run(
+            collector.run(
+                strict_24h=not args.all_time,
+                concurrency=args.concurrency,
+                shard_index=args.shard_index,
+                shard_count=args.shard_count,
+            )
+        )
         print("\n--- INGESTION SUMMARY ---")
         print(json.dumps(results, indent=2))
+        if args.shard_output:
+            shard_path = Path(args.shard_output)
+            shard_path.parent.mkdir(parents=True, exist_ok=True)
+            shard_jobs = collector.db.get_filtered_jobs(limit=0)
+            shard_payload = {
+                "shard_index": args.shard_index,
+                "shard_count": args.shard_count,
+                "summary": results,
+                "jobs": shard_jobs,
+            }
+            shard_path.write_text(json.dumps(shard_payload, indent=2, default=str), encoding="utf-8")
+
+    elif args.command == "finalize-shards":
+        from datetime import datetime
+
+        from engine.models import ProcessedJob, RoleCategory, WorkMode
+
+        shards_dir = Path(args.shards_dir)
+        missing = [
+            i for i in range(args.expected_shards)
+            if not (shards_dir / f"shard-{i}.json").exists()
+        ]
+        if missing:
+            print(f"ERROR: Missing expected shard artifacts: {missing}. Aborting finalization.")
+            sys.exit(1)
+
+        db = JobDatabase()
+        merged_models: list[ProcessedJob] = []
+        shard_summaries = []
+        for i in range(args.expected_shards):
+            payload = json.loads((shards_dir / f"shard-{i}.json").read_text(encoding="utf-8"))
+            shard_summaries.append(payload.get("summary", {}))
+            for j in payload.get("jobs", []):
+                try:
+                    merged_models.append(
+                        ProcessedJob(
+                            id=j["id"],
+                            external_id=j["external_id"],
+                            company_id=j["company_id"],
+                            company_name=j["company_name"],
+                            ats_provider=j["ats_provider"],
+                            title=j["title"],
+                            job_url=j["job_url"],
+                            role_category=RoleCategory(j.get("role_category", "software_general")),
+                            role_label=j.get("role_label", "Software Engineering"),
+                            location_raw=j.get("location_raw", ""),
+                            city=j.get("city", "Other-India"),
+                            work_mode=WorkMode(j.get("work_mode", "unknown")),
+                            is_india=bool(j.get("is_india", True)),
+                            min_years=j.get("min_years"),
+                            max_years=j.get("max_years"),
+                            experience_level=j.get("experience_level", "Any Experience"),
+                            skills=j.get("skills", []) if isinstance(j.get("skills"), list) else json.loads(j.get("skills") or "[]"),
+                            posted_at=datetime.fromisoformat(j["posted_at"]) if j.get("posted_at") else None,
+                            age_hours=j.get("age_hours"),
+                            is_fresh_24h=bool(j.get("is_fresh_24h", False)),
+                            first_seen_at=datetime.fromisoformat(j["first_seen_at"]) if j.get("first_seen_at") else datetime.now(),
+                            last_seen_at=datetime.fromisoformat(j["last_seen_at"]) if j.get("last_seen_at") else datetime.now(),
+                            summary=j.get("summary", ""),
+                        )
+                    )
+                except (KeyError, ValueError, TypeError):
+                    continue
+
+        inserted = db.save_processed_jobs(merged_models)
+        db.refresh_freshness_and_prune()
+        res = db.export_with_lkg_guard(output_path=Path(args.output), force=args.force)
+        print(json.dumps({"shards_verified": len(shard_summaries), "merged_jobs": len(merged_models), "inserted": inserted, "export": res}, indent=2))
+        if not res.get("exported"):
+            sys.exit(1)
+
+    elif args.command == "serve":
+        from engine.api.server import run_api_server
+        print(f"Starting JobOps API server on http://{args.host}:{args.port}")
+        run_api_server(host=args.host, port=args.port)
 
     elif args.command == "test-adapter":
         adapter = get_adapter(args.provider)
@@ -86,8 +184,27 @@ def main():
         async def run_test():
             import httpx
             async with httpx.AsyncClient(timeout=20.0) as client:
-                jobs = await adapter.fetch_jobs(company, client)
-                print(f"Found {len(jobs)} jobs for {args.name} via {args.provider}.")
+                res = await adapter.fetch_source(company, client)
+                jobs = res.jobs
+                print(
+                    json.dumps(
+                        {
+                            "company": args.name,
+                            "provider": args.provider,
+                            "status": res.status,
+                            "advertised_count": res.advertised_count,
+                            "raw_listing_count": res.raw_listing_count,
+                            "unique_listing_count": res.unique_listing_count,
+                            "pages_requested": res.pages_requested,
+                            "pages_succeeded": res.pages_succeeded,
+                            "details_requested": res.details_requested,
+                            "details_succeeded": res.details_succeeded,
+                            "pagination_complete": res.pagination_complete,
+                            "error_code": res.error_code,
+                        },
+                        indent=2,
+                    )
+                )
                 for j in jobs[:5]:
                     print(f" - [{j.external_id}] {j.title} | {j.location_raw} | {j.posted_at}")
 

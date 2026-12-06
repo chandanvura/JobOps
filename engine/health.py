@@ -7,12 +7,6 @@ from typing import Any
 
 import httpx
 
-try:
-    from curl_cffi.requests import AsyncSession as CurlAsyncSession
-    HAS_CURL_CFFI = True
-except ImportError:
-    HAS_CURL_CFFI = False
-
 logger = logging.getLogger("jobops.health")
 REPO_ROOT = Path(__file__).resolve().parent.parent
 COMPANIES_PATH = REPO_ROOT / "registry" / "companies.json"
@@ -53,17 +47,6 @@ class CompanyHealthChecker:
             latency_ms = round((time.perf_counter() - start_time) * 1000)
             status_code = response.status_code
 
-            # If blocked by WAF/Cloudflare (403/401/400/429/503), retry using curl_cffi browser impersonation
-            if HAS_CURL_CFFI and status_code in (400, 401, 403, 429, 502, 503):
-                try:
-                    async with CurlAsyncSession(impersonate="chrome124", verify=False, timeout=self.timeout_seconds) as c_session:
-                        c_resp = await c_session.get(url, allow_redirects=True)
-                        if 200 <= c_resp.status_code < 400:
-                            status_code = c_resp.status_code
-                            latency_ms = round((time.perf_counter() - start_time) * 1000)
-                except OSError as c_err:
-                    logger.debug(f"curl_cffi WAF bypass fallback failed for {url}: {c_err}")
-
             # Classify based on true HTTP status and latency
             if 200 <= status_code < 400:
                 if latency_ms >= 5000:
@@ -100,22 +83,6 @@ class CompanyHealthChecker:
             }
 
         except (httpx.HTTPError, OSError) as e:
-            if HAS_CURL_CFFI:
-                try:
-                    async with CurlAsyncSession(impersonate="chrome124", verify=False, timeout=self.timeout_seconds) as c_session:
-                        c_resp = await c_session.get(url, allow_redirects=True)
-                        if 200 <= c_resp.status_code < 400:
-                            latency_ms = round((time.perf_counter() - start_time) * 1000)
-                            return {
-                                "health_status": "healthy" if latency_ms < 5000 else "degraded",
-                                "status_code": c_resp.status_code,
-                                "response_time_ms": latency_ms,
-                                "error": None,
-                                "last_checked_at": datetime.now(UTC).isoformat(),
-                            }
-                except OSError as c_err:
-                    logger.debug(f"curl_cffi fallback failed for {url}: {c_err}")
-
             latency_ms = round((time.perf_counter() - start_time) * 1000)
             err_msg = str(e)[:80]
             if isinstance(e, httpx.TimeoutException):

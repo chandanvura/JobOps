@@ -2,7 +2,6 @@ name: Ingest 24h Engineering Jobs & Deploy
 
 on:
   schedule:
-    # Run every 2 hours at minute 23 (offset from top of hour to avoid runner congestion)
     - cron: "23 */2 * * *"
   workflow_dispatch:
     inputs:
@@ -31,8 +30,46 @@ env:
   PYTHONPATH: ${{ github.workspace }}
 
 jobs:
+  collect-shards:
+    name: Collect Shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv & Python 3.12
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.12"
+          activate-environment: true
+          enable-cache: false
+
+      - name: Install Python Dependencies
+        run: uv pip install -r requirements.txt
+
+      - name: Run Deterministic Shard Ingestion
+        run: |
+          if [ "${{ inputs.all_time }}" = "true" ]; then
+            python -m engine.cli run --all-time --concurrency 12 --shard-index ${{ matrix.shard }} --shard-count 4 --shard-output shards/shard-${{ matrix.shard }}.json
+          else
+            python -m engine.cli run --concurrency 12 --shard-index ${{ matrix.shard }} --shard-count 4 --shard-output shards/shard-${{ matrix.shard }}.json
+          fi
+
+      - name: Upload Shard Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: shards/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+
   ingest-and-build:
-    name: Ingest, Heal & Build
+    name: Finalize Shards, Verify & Build
+    needs: [collect-shards]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -54,92 +91,60 @@ jobs:
           activate-environment: true
           enable-cache: false
 
-      - name: Install Python Dependencies (uv)
-        run: uv pip install -r requirements.txt
+      - name: Install Python Dependencies
+        run: uv pip install -r requirements.txt ruff
+
+      - name: Run Python Lint & Unit Tests
+        run: |
+          python -m ruff check engine tests
+          python -m pytest -q
 
       - name: Set up Node.js 24 LTS
         uses: actions/setup-node@v7
         with:
           node-version: "24"
 
-      - name: Install Node Dependencies
-        working-directory: web
-        run: npm ci --no-audit
-
-      - name: Run JobOps Ingestion Pipeline
-        id: ingest
-        run: |
-          if [ "${{ inputs.all_time }}" = "true" ]; then
-            python -m engine.cli run --all-time --concurrency 25
-          else
-            python -m engine.cli run --concurrency 25
-          fi
-
-      - name: Reap Closed Job URLs & Export Active Catalogue (with LKG Guard)
-        run: |
-          python -m engine.cli reap --sample 120 --concurrency 15
-          if [ "${{ inputs.force_export }}" = "true" ]; then
-            python -m engine.cli export --output web/public/jobs.json --force
-          else
-            python -m engine.cli export --output web/public/jobs.json
-          fi
-
-      - name: Run Frontend Tests & Production Build (Vite 8 + Tailwind v4)
+      - name: Run Frontend Tests & Production Build
         working-directory: web
         run: |
+          npm ci --no-audit
           npm test
           npm run build
 
-      - name: Auto-Heal & Validate Catalog Quality via Playbooks
-        run: |
-          python -m engine.cli playbook resolve --auto
-          python -m pytest -q
+      - name: Download All Shard Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
 
-      - name: Publish SRE Pipeline Summary
-        if: always()
+      - name: Finalize Shards & Export Catalog (with LKG Guard)
         run: |
-          python - << 'EOF' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          from pathlib import Path
-
-          t_path = Path("web/public/telemetry.json")
-          print("## JobOps Production Ingestion Summary\n")
-          print(f"- **Runner**: `ubuntu-26.04` (Python 3.12 + `uv`, Node 24 LTS)")
-          if t_path.exists():
-              t = json.loads(t_path.read_text(encoding="utf-8"))
-              cat = t.get("catalog", {})
-              run = t.get("last_run") or {}
-              obs = t.get("observability") or {}
-              print("\n| Metric | Value |")
-              print("|---|---|")
-              print(f"| Total Active Engineering Jobs | **{cat.get('total_engineering_jobs', 0):,}** |")
-              print(f"| Fresh 24h Roles | **{cat.get('fresh_24h_jobs', 0):,}** |")
-              print(f"| Open Circuit Breakers (PB-005) | **{cat.get('tripped_circuits', 0)}** |")
-              print(f"| New Jobs Saved This Run | **{run.get('new_jobs_saved', 0)}** |")
-              print(f"| Run Duration | **{run.get('duration_seconds', 'n/a')}s** |")
-              if obs:
-                  print(f"| SRE SLO Status | **{obs.get('slo_status', 'N/A')}** ({obs.get('success_rate', 0):.1%}) |")
-                  drift = obs.get("schema_drift_suspected") or []
-                  print(f"| ATS Schema Drift Canary | **{', '.join(drift) if drift else 'None detected'}** |")
-          else:
-              print("_No telemetry.json snapshot found for this run._")
-          EOF
+          if [ "${{ inputs.force_export }}" = "true" ]; then
+            python -m engine.cli finalize-shards --shards-dir shards --expected-shards 4 --output web/public/jobs.json --force
+          else
+            python -m engine.cli finalize-shards --shards-dir shards --expected-shards 4 --output web/public/jobs.json
+          fi
+          python -m engine.cli reap --sample 120 --concurrency 15
 
       - name: Commit and Push Updated Catalog
+        if: github.ref == 'refs/heads/main'
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add web/public/jobs.json web/public/companies.json web/public/telemetry.json
           if ! git diff --quiet || ! git diff --staged --quiet; then
-            git commit -m "chore(catalog): auto-sync latest 24h engineering jobs [skip ci]"
+            git commit -m "chore(catalog): auto-sync sharded engineering jobs [skip ci]"
             git pull --rebase -X theirs origin main
             git push origin main
           fi
 
       - name: Setup GitHub Pages
+        if: github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v6
 
       - name: Upload Pages Artifact
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
           path: "web/dist"
@@ -147,7 +152,8 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: ingest-and-build
-    runs-on: ubuntu-26.04
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pages: write

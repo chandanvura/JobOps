@@ -85,18 +85,91 @@ export function formatLocation(city: string | null | undefined, rawLocation: str
     }
   }
 
-  return "India";
+  return "Location not specified";
 }
 
 /**
- * Standardizes work arrangement into Remote, Hybrid, or On-site.
+ * Standardizes work arrangement into Remote, Hybrid, On-site, or Not specified.
  */
-export function formatWorkMode(mode: string | null | undefined): "Remote" | "Hybrid" | "On-site" {
-  if (!mode) return "On-site";
+export function formatWorkMode(mode: string | null | undefined): "Remote" | "Hybrid" | "On-site" | "Not specified" {
+  if (!mode) return "Not specified";
   const m = mode.toLowerCase().trim();
   if (m === "remote") return "Remote";
   if (m === "hybrid") return "Hybrid";
-  return "On-site";
+  if (m === "onsite" || m === "on-site") return "On-site";
+  return "Not specified";
+}
+
+export interface CandidatePreferences {
+  roles?: string[];
+  locations?: string[];
+  workModes?: string[];
+  skills?: string[];
+}
+
+export interface JobMatchExplanation {
+  score: number;
+  reasons: string[];
+}
+
+/**
+ * Computes an explainable, non-penalizing match breakdown for a job against candidate preferences.
+ */
+export function explainJobMatch(
+  job: {
+    title?: string;
+    role_category?: string;
+    city?: string | null;
+    location_raw?: string | null;
+    work_mode?: string | null;
+    skills?: string[];
+    is_fresh_24h?: boolean;
+  },
+  prefs: CandidatePreferences
+): JobMatchExplanation {
+  const reasons: string[] = [];
+  let score = 0;
+
+  if (prefs.roles?.length) {
+    const titleLow = (job.title || "").toLowerCase();
+    const roleLow = (job.role_category || "").toLowerCase();
+    if (prefs.roles.some((r) => titleLow.includes(r.toLowerCase()) || roleLow.includes(r.toLowerCase()))) {
+      score += 30;
+      reasons.push("Matches your selected role");
+    }
+  }
+
+  if (prefs.locations?.length) {
+    const loc = formatLocation(job.city, job.location_raw).toLowerCase();
+    if (prefs.locations.some((l) => loc.includes(l.toLowerCase()))) {
+      score += 25;
+      reasons.push("Matches your preferred location");
+    }
+  }
+
+  if (prefs.workModes?.length) {
+    const mode = formatWorkMode(job.work_mode);
+    if (mode !== "Not specified" && prefs.workModes.some((m) => m.toLowerCase() === mode.toLowerCase())) {
+      score += 15;
+      reasons.push(`${mode} work explicitly stated`);
+    }
+  }
+
+  if (prefs.skills?.length && job.skills?.length) {
+    const jobSkills = new Set(job.skills.map((s) => s.toLowerCase()));
+    const matched = prefs.skills.filter((s) => jobSkills.has(s.toLowerCase()));
+    if (matched.length > 0) {
+      score += Math.min(30, matched.length * 10);
+      reasons.push(`Matches ${matched.length} of ${prefs.skills.length} selected skills`);
+    }
+  }
+
+  if (job.is_fresh_24h) {
+    score += 10;
+    reasons.push("Employer-confirmed recent posting");
+  }
+
+  return { score, reasons };
 }
 
 export interface RelevanceScoreResult {
