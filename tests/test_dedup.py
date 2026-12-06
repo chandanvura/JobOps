@@ -41,19 +41,19 @@ def test_freshness_boundary_conditions():
 
     # 23.9 hours ago -> within 24h
     t_23_9 = now - timedelta(hours=23.9)
-    is_fresh, age = evaluate_freshness(t_23_9, max_hours=24.0)
+    is_fresh, age = evaluate_freshness(t_23_9, max_hours=24.0, now=now)
     assert is_fresh is True
     assert 23.8 <= age <= 24.0
 
     # 24.0 hours ago -> exactly on boundary
     t_24_0 = now - timedelta(hours=24.0)
-    is_fresh, age = evaluate_freshness(t_24_0, max_hours=24.0)
+    is_fresh, age = evaluate_freshness(t_24_0, max_hours=24.0, now=now)
     assert is_fresh is True
-    assert 23.9 <= age <= 24.1
+    assert age == 24.0
 
     # 24.1 hours ago -> strictly outside 24h
     t_24_1 = now - timedelta(hours=24.1)
-    is_fresh, age = evaluate_freshness(t_24_1, max_hours=24.0)
+    is_fresh, age = evaluate_freshness(t_24_1, max_hours=24.0, now=now)
     assert is_fresh is False
     assert 24.0 <= age <= 24.2
 

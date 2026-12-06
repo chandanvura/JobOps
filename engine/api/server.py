@@ -227,8 +227,12 @@ class JobOpsAPI:
             )
         return (200, {"id": alert_id, "is_active": False}) if cur.rowcount else (404, {"error": "Alert not found"})
 
-    def dispatch_alerts(self, user_id: str) -> tuple[int, dict[str, Any]]:
-        """Finds new matching active jobs per active alert and suppresses duplicate deliveries."""
+    def dispatch_alerts(
+        self,
+        user_id: str,
+        notifier: Any = None,
+    ) -> tuple[int, dict[str, Any]]:
+        """Evaluates configured filters (city, role, q), delivers via notifier, and deduplicates."""
         now_ts = int(time.time())
         dispatched: list[dict[str, Any]] = []
         with self.db._get_conn() as conn:
@@ -237,15 +241,23 @@ class JobOpsAPI:
                 (user_id,),
             ).fetchall()
             for al in alerts:
-                q = json.loads(al["query_json"] or "{}")
-                city = (q.get("city") or "").strip().lower()
+                q_obj = json.loads(al["query_json"] or "{}")
+                city = (q_obj.get("city") or "").strip().lower()
+                role = (q_obj.get("role") or "").strip().lower()
+                kw = (q_obj.get("q") or "").strip().lower()
                 clauses = ["is_active = 1"]
                 params: list[Any] = []
                 if city:
                     clauses.append("LOWER(city) = ?")
                     params.append(city)
+                if role:
+                    clauses.append("(LOWER(role_category) LIKE ? OR LOWER(title) LIKE ?)")
+                    params.extend([f"%{role}%", f"%{role}%"])
+                if kw:
+                    clauses.append("(LOWER(title) LIKE ? OR LOWER(summary) LIKE ?)")
+                    params.extend([f"%{kw}%", f"%{kw}%"])
                 jobs = conn.execute(
-                    f"SELECT id, title, company_name FROM jobs WHERE {' AND '.join(clauses)} LIMIT 50",
+                    f"SELECT id, title, company_name, job_url FROM jobs WHERE {' AND '.join(clauses)} LIMIT 50",
                     params,
                 ).fetchall()
                 new_ids: list[str] = []
@@ -257,7 +269,9 @@ class JobOpsAPI:
                     if cur.rowcount > 0:
                         new_ids.append(j["id"])
                 if new_ids:
-                    dispatched.append({"alert_id": al["id"], "job_ids": new_ids})
+                    payload = {"alert_id": al["id"], "user_id": user_id, "job_ids": new_ids}
+                    delivered = notifier(payload) if callable(notifier) else True
+                    dispatched.append({**payload, "delivered": bool(delivered)})
         return 200, {"dispatched": dispatched}
 
     def submit_feedback(self, user_id: str | None, job_id: str, reason: str, details: str = "") -> tuple[int, dict[str, Any]]:

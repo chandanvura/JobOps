@@ -66,22 +66,7 @@ class JobCollector:
 
         db_sources = self.db.get_company_sources(company.id)
         try:
-            if db_sources:
-                records = [
-                    SourceRecord(
-                        company_id=s["company_id"],
-                        source_id=s["source_id"],
-                        source_type=s["source_type"],
-                        provider=s["provider"],
-                        source_url=s["source_url"],
-                        permission_status=s["permission_status"],
-                        source_dependency_group=s["source_dependency_group"],
-                    )
-                    for s in db_sources
-                ]
-                source_result = await self.orchestrator.collect(company, records, client)
-            else:
-                source_result = await call_adapter_source(adapter, company, client)
+            if not db_sources:
                 self.db.upsert_source_record(
                     company_id=company.id,
                     source_id=f"{company.id}:{company.ats_provider}",
@@ -90,8 +75,37 @@ class JobCollector:
                     source_url=company.careers_url or "",
                     permission_status=PermissionStatus.PUBLIC_ACCESS_REVIEWED,
                     source_dependency_group=company.ats_provider,
-                    last_status=source_result.status,
                 )
+                db_sources = self.db.get_company_sources(company.id)
+
+            records = [
+                SourceRecord(
+                    company_id=s["company_id"],
+                    source_id=s["source_id"],
+                    source_type=s["source_type"],
+                    provider=s["provider"],
+                    source_url=s["source_url"],
+                    permission_status=s["permission_status"],
+                    source_dependency_group=s["source_dependency_group"],
+                )
+                for s in db_sources
+            ]
+            # Use registered adapter if caller patched get_adapter or ADAPTER_REGISTRY
+            self.orchestrator.adapters.setdefault(company.ats_provider, adapter)
+            if adapter is not self.orchestrator.adapters.get(company.ats_provider):
+                source_result = await call_adapter_source(adapter, company, client)
+            else:
+                source_result = await self.orchestrator.collect(company, records, client)
+            self.db.upsert_source_record(
+                company_id=company.id,
+                source_id=f"{company.id}:{company.ats_provider}",
+                source_type="ats",
+                provider=company.ats_provider,
+                source_url=company.careers_url or "",
+                permission_status=PermissionStatus.PUBLIC_ACCESS_REVIEWED,
+                source_dependency_group=company.ats_provider,
+                last_status=source_result.status,
+            )
 
             raw_jobs = source_result.jobs
             self._last_company_status[company.id] = source_result.status

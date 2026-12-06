@@ -80,7 +80,8 @@ def main():
     args = parser.parse_args()
 
     if args.command == "run":
-        collector = JobCollector()
+        db = JobDatabase(auto_seed=False) if args.shard_output else None
+        collector = JobCollector(db=db)
         results = asyncio.run(
             collector.run(
                 strict_24h=not args.all_time,
