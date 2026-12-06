@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from engine.collector import JobCollector
 from engine.models import Company, RawJob
+from engine.storage.db import JobDatabase
 
 
 def _make_company() -> Company:
@@ -15,8 +16,8 @@ def _make_company() -> Company:
     )
 
 
-def test_collector_filters_non_india_and_normalizes_remote_and_summary() -> None:
-    collector = JobCollector()
+def test_collector_filters_non_india_and_normalizes_remote_and_summary(tmp_path) -> None:
+    collector = JobCollector(db=JobDatabase(db_path=tmp_path / "norm.db", auto_seed=False))
     company = _make_company()
     now = datetime.now(UTC)
 

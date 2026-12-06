@@ -1,6 +1,6 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 from engine.adapters.registry import get_adapter
 from engine.adapters.workday import WorkdayAdapter
@@ -57,8 +57,7 @@ def test_workday_pagination_and_dedup() -> None:
     mock_client = MagicMock()
     mock_client.post = AsyncMock(side_effect=[resp1, resp2])
 
-    with patch("engine.adapters.workday.HAS_CURL_CFFI", False):
-        jobs = asyncio.run(adapter.fetch_jobs(company, mock_client))
+    jobs = asyncio.run(adapter.fetch_jobs(company, mock_client))
 
     assert len(jobs) == 22
     assert len({j.external_id for j in jobs}) == 22

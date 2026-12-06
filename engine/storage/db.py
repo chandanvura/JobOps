@@ -89,6 +89,20 @@ class JobDatabase:
                 CREATE INDEX IF NOT EXISTS idx_jobs_city ON jobs(city, is_active);
                 CREATE INDEX IF NOT EXISTS idx_jobs_posted ON jobs(posted_at DESC);
 
+                CREATE TABLE IF NOT EXISTS employer_sources (
+                    company_id TEXT NOT NULL,
+                    source_id TEXT NOT NULL,
+                    source_type TEXT NOT NULL,
+                    provider TEXT NOT NULL,
+                    source_url TEXT NOT NULL,
+                    permission_status TEXT NOT NULL DEFAULT 'REVIEW_REQUIRED',
+                    source_dependency_group TEXT NOT NULL DEFAULT 'default',
+                    last_status TEXT,
+                    last_attempt_at TEXT,
+                    last_success_at TEXT,
+                    PRIMARY KEY (company_id, source_id)
+                );
+
                 CREATE TABLE IF NOT EXISTS ingestion_runs (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     started_at TEXT NOT NULL,
@@ -218,6 +232,57 @@ class JobDatabase:
                 (company.id, company.name, company.ats_provider, company.ats_identifier, company.careers_url, company.priority, 1 if company.enabled else 0),
             )
 
+    def upsert_source_record(
+        self,
+        company_id: str,
+        source_id: str,
+        source_type: str,
+        provider: str,
+        source_url: str,
+        permission_status: str = "REVIEW_REQUIRED",
+        source_dependency_group: str = "default",
+        last_status: str | None = None,
+    ) -> None:
+        now_str = datetime.now(UTC).isoformat()
+        with self._get_conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO employer_sources (
+                    company_id, source_id, source_type, provider, source_url,
+                    permission_status, source_dependency_group, last_status, last_attempt_at, last_success_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(company_id, source_id) DO UPDATE SET
+                    source_url = excluded.source_url,
+                    last_status = COALESCE(excluded.last_status, employer_sources.last_status),
+                    last_attempt_at = excluded.last_attempt_at,
+                    last_success_at = CASE
+                        WHEN excluded.last_status IN ('VERIFIED_COMPLETE', 'VERIFIED_EMPTY')
+                        THEN excluded.last_attempt_at
+                        ELSE employer_sources.last_success_at
+                    END
+                """,
+                (
+                    company_id,
+                    source_id,
+                    source_type,
+                    provider,
+                    source_url,
+                    permission_status,
+                    source_dependency_group,
+                    last_status,
+                    now_str if last_status else None,
+                    now_str if last_status in ("VERIFIED_COMPLETE", "VERIFIED_EMPTY") else None,
+                ),
+            )
+
+    def get_company_sources(self, company_id: str) -> list[dict[str, Any]]:
+        with self._get_conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM employer_sources WHERE company_id = ?",
+                (company_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     def save_processed_jobs(self, jobs: list[ProcessedJob]) -> int:
         if not jobs:
             return 0
@@ -298,13 +363,23 @@ class JobDatabase:
             updates = []
             prune_ids = []
             for row in rows:
-                dt = parse_datetime(row["posted_at"]) or parse_datetime(row["first_seen_at"])
-                if not dt:
+                posted_dt = parse_datetime(row["posted_at"])
+                if not posted_dt:
+                    if row["is_fresh_24h"] != 0:
+                        updated_fresh += 1
+                    updates.append((None, 0, row["id"]))
+                    seen_dt = parse_datetime(row["first_seen_at"])
+                    if seen_dt and max_age_days > 0:
+                        _, seen_age = evaluate_freshness(seen_dt, max_hours=24.0)
+                        if seen_age is not None and seen_age > max_age_days * 24.0:
+                            prune_ids.append((row["id"],))
+                            pruned_count += 1
                     continue
-                is_fresh, age_hours = evaluate_freshness(dt, max_hours=24.0)
-                age_val = age_hours if age_hours is not None else 0.0
 
-                if max_age_days > 0 and age_val > max_age_days * 24.0:
+                is_fresh, age_hours = evaluate_freshness(posted_dt, max_hours=24.0)
+                age_val = age_hours
+
+                if max_age_days > 0 and age_val is not None and age_val > max_age_days * 24.0:
                     prune_ids.append((row["id"],))
                     pruned_count += 1
                 else:

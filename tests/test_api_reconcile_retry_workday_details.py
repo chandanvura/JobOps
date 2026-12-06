@@ -1,7 +1,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 from engine.adapters.base import SourceStatus
 from engine.adapters.workday import WorkdayAdapter
@@ -75,8 +75,7 @@ def test_workday_all_fetches_details_and_flags_partial_on_detail_failure() -> No
     client.post = AsyncMock(return_value=list_resp)
     client.get = AsyncMock(return_value=detail_resp)
 
-    with patch("engine.adapters.workday.HAS_CURL_CFFI", False):
-        res = asyncio.run(adapter.fetch_source(comp, client))
+    res = asyncio.run(adapter.fetch_source(comp, client))
     assert res.status == SourceStatus.VERIFIED_COMPLETE
     assert res.details_requested == 1
     assert res.details_succeeded == 1

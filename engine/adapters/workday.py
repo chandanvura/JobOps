@@ -6,12 +6,7 @@ import httpx
 from engine.adapters.base import BaseATS, SourceResult, SourceStatus
 from engine.dedup.freshness import parse_datetime
 from engine.models import Company, RawJob
-
-try:
-    from curl_cffi.requests import AsyncSession as CurlAsyncSession
-    HAS_CURL_CFFI = True
-except ImportError:
-    HAS_CURL_CFFI = False
+from engine.retry import compute_backoff, parse_retry_after
 
 
 class WorkdayAdapter(BaseATS):
@@ -85,11 +80,14 @@ class WorkdayAdapter(BaseATS):
                     "offset": offset,
                     "searchText": self.search_text,
                 }
-                if HAS_CURL_CFFI:
-                    async with CurlAsyncSession(impersonate="chrome124", timeout=20.0) as session:
-                        response = await session.post(url, json=payload, headers=headers)
-                else:
+                response = None
+                for attempt in range(3):
                     response = await client.post(url, json=payload, headers=headers, timeout=20.0)
+                    if response.status_code not in (429, 503) or attempt == 2:
+                        break
+                    ra = parse_retry_after(response.headers.get("Retry-After"))
+                    delay = ra if ra is not None else compute_backoff(attempt, base_seconds=1.0, max_seconds=15.0)
+                    await asyncio.sleep(min(delay, 30.0))
 
                 code = response.status_code
                 if code != 200:
@@ -191,11 +189,7 @@ class WorkdayAdapter(BaseATS):
                     detail_url = f"https://{host}/wday/cxs/{tenant}/{site}{ep}"
                     async with sem:
                         try:
-                            if HAS_CURL_CFFI:
-                                async with CurlAsyncSession(impersonate="chrome124", timeout=15.0) as d_sess:
-                                    d_resp = await d_sess.get(detail_url, headers={"Accept": "application/json"})
-                            else:
-                                d_resp = await client.get(detail_url, headers={"Accept": "application/json"}, timeout=15.0)
+                            d_resp = await client.get(detail_url, headers={"Accept": "application/json"}, timeout=15.0)
                             if d_resp.status_code != 200:
                                 details_failed += 1
                                 return

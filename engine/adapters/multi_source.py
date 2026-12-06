@@ -2,7 +2,12 @@ from dataclasses import dataclass
 
 import httpx
 
-from engine.adapters.base import BaseATS, SourceResult, SourceStatus
+from engine.adapters.base import (
+    BaseATS,
+    SourceResult,
+    SourceStatus,
+    call_adapter_source,
+)
 from engine.models import Company, RawJob
 
 
@@ -31,7 +36,7 @@ class SourceRecord:
     source_url: str
     employer_careers_url: str = ""
     endpoint_url: str = ""
-    permission_status: str = PermissionStatus.PUBLIC_ACCESS_REVIEWED
+    permission_status: str = PermissionStatus.REVIEW_REQUIRED
     source_dependency_group: str = "default"
 
 
@@ -69,7 +74,13 @@ class MultiSourceOrchestrator:
             if not adapter:
                 continue
 
-            result = await adapter.fetch_source(company, client)
+            scoped_company = company.model_copy(
+                update={
+                    "ats_provider": src.provider,
+                    "careers_url": src.source_url or company.careers_url,
+                }
+            )
+            result = await call_adapter_source(adapter, scoped_company, client)
             last_result = result
 
             for job in result.jobs:

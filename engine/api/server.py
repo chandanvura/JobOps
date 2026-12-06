@@ -74,6 +74,12 @@ class JobOpsAPI:
                     details TEXT DEFAULT '',
                     created_at INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS alert_deliveries (
+                    alert_id TEXT NOT NULL,
+                    job_id TEXT NOT NULL,
+                    delivered_at INTEGER NOT NULL,
+                    PRIMARY KEY (alert_id, job_id)
+                );
                 """
             )
 
@@ -212,6 +218,47 @@ class JobOpsAPI:
         with self.db._get_conn() as conn:
             rows = conn.execute("SELECT id, query_json, frequency, is_active, created_at FROM job_alerts WHERE user_id = ?", (user_id,)).fetchall()
         return 200, {"alerts": [dict(r) for r in rows]}
+
+    def unsubscribe_alert(self, user_id: str, alert_id: str) -> tuple[int, dict[str, Any]]:
+        with self.db._get_conn() as conn:
+            cur = conn.execute(
+                "UPDATE job_alerts SET is_active = 0 WHERE id = ? AND user_id = ?",
+                (alert_id, user_id),
+            )
+        return (200, {"id": alert_id, "is_active": False}) if cur.rowcount else (404, {"error": "Alert not found"})
+
+    def dispatch_alerts(self, user_id: str) -> tuple[int, dict[str, Any]]:
+        """Finds new matching active jobs per active alert and suppresses duplicate deliveries."""
+        now_ts = int(time.time())
+        dispatched: list[dict[str, Any]] = []
+        with self.db._get_conn() as conn:
+            alerts = conn.execute(
+                "SELECT id, query_json FROM job_alerts WHERE user_id = ? AND is_active = 1",
+                (user_id,),
+            ).fetchall()
+            for al in alerts:
+                q = json.loads(al["query_json"] or "{}")
+                city = (q.get("city") or "").strip().lower()
+                clauses = ["is_active = 1"]
+                params: list[Any] = []
+                if city:
+                    clauses.append("LOWER(city) = ?")
+                    params.append(city)
+                jobs = conn.execute(
+                    f"SELECT id, title, company_name FROM jobs WHERE {' AND '.join(clauses)} LIMIT 50",
+                    params,
+                ).fetchall()
+                new_ids: list[str] = []
+                for j in jobs:
+                    cur = conn.execute(
+                        "INSERT OR IGNORE INTO alert_deliveries (alert_id, job_id, delivered_at) VALUES (?, ?, ?)",
+                        (al["id"], j["id"], now_ts),
+                    )
+                    if cur.rowcount > 0:
+                        new_ids.append(j["id"])
+                if new_ids:
+                    dispatched.append({"alert_id": al["id"], "job_ids": new_ids})
+        return 200, {"dispatched": dispatched}
 
     def submit_feedback(self, user_id: str | None, job_id: str, reason: str, details: str = "") -> tuple[int, dict[str, Any]]:
         fid = secrets.token_hex(10)

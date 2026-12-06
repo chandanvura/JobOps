@@ -1,3 +1,4 @@
+import asyncio
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -91,3 +92,20 @@ class BaseATS(ABC):
     def clean_html(html_text: str) -> str:
         """Strips HTML tags and normalizes whitespace, properly decoding entities."""
         return sanitize_text(html_text)
+
+
+async def call_adapter_source(adapter: BaseATS, company: Company, client: httpx.AsyncClient) -> SourceResult:
+    """Calls fetch_source when available, otherwise wraps fetch_jobs into SourceResult."""
+    fn = getattr(adapter, "fetch_source", None)
+    if asyncio.iscoroutinefunction(fn):
+        return await fn(company, client)
+    jobs = await adapter.fetch_jobs(company, client)
+    unique_ids = {j.external_id for j in jobs}
+    return SourceResult(
+        jobs=jobs,
+        status=SourceStatus.VERIFIED_COMPLETE if jobs else SourceStatus.VERIFIED_EMPTY,
+        raw_listing_count=len(jobs),
+        unique_listing_count=len(unique_ids),
+        pages_requested=1,
+        pages_succeeded=1,
+    )
