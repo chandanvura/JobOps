@@ -2,7 +2,11 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 from engine.adapters.base import BaseATS, SourceResult, SourceStatus
-from engine.adapters.multi_source import MultiSourceOrchestrator, PermissionStatus, SourceRecord
+from engine.adapters.multi_source import (
+    MultiSourceOrchestrator,
+    PermissionStatus,
+    SourceRecord,
+)
 from engine.models import Company, RawJob
 
 
