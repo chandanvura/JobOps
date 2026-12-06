@@ -227,6 +227,7 @@ export const App: React.FC = () => {
     }
   });
 
+  const [serverPreferences, setServerPreferences] = useState<Record<string, unknown> | null>(null);
   useEffect(() => {
     if (!authToken || !jobOpsApi.isConfigured()) return;
     let cancelled = false;
@@ -239,9 +240,8 @@ export const App: React.FC = () => {
         if (Array.isArray(savedRes.saved_jobs)) {
           setSavedJobIds(savedRes.saved_jobs.map((s) => s.job_id));
         }
-        const prefs = prefRes?.preferences as Record<string, unknown> | undefined;
-        if (prefs && Array.isArray(prefs.roles) && prefs.roles.length > 0) {
-          setSearchQuery((prev) => prev || String(prefs.roles?.[0] || ""));
+        if (prefRes?.preferences) {
+          setServerPreferences(prefRes.preferences);
         }
       })
       .catch(() => {
