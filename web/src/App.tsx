@@ -227,7 +227,7 @@ export const App: React.FC = () => {
     }
   });
 
-  const [serverPreferences, setServerPreferences] = useState<Record<string, unknown> | null>(null);
+  const [_serverPreferences, setServerPreferences] = useState<Record<string, unknown> | null>(null);
   useEffect(() => {
     if (!authToken || !jobOpsApi.isConfigured()) return;
     let cancelled = false;
