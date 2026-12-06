@@ -94,14 +94,20 @@ def main():
         if args.shard_output:
             shard_path = Path(args.shard_output)
             shard_path.parent.mkdir(parents=True, exist_ok=True)
+            shard_jobs = collector.db.get_filtered_jobs(limit=0)
             shard_payload = {
                 "shard_index": args.shard_index,
                 "shard_count": args.shard_count,
                 "summary": results,
+                "jobs": shard_jobs,
             }
-            shard_path.write_text(json.dumps(shard_payload, indent=2), encoding="utf-8")
+            shard_path.write_text(json.dumps(shard_payload, indent=2, default=str), encoding="utf-8")
 
     elif args.command == "finalize-shards":
+        from datetime import datetime
+
+        from engine.models import ProcessedJob, RoleCategory, WorkMode
+
         shards_dir = Path(args.shards_dir)
         missing = [
             i for i in range(args.expected_shards)
@@ -110,13 +116,49 @@ def main():
         if missing:
             print(f"ERROR: Missing expected shard artifacts: {missing}. Aborting finalization.")
             sys.exit(1)
-        shard_summaries = [
-            json.loads((shards_dir / f"shard-{i}.json").read_text(encoding="utf-8"))
-            for i in range(args.expected_shards)
-        ]
+
         db = JobDatabase()
+        merged_models: list[ProcessedJob] = []
+        shard_summaries = []
+        for i in range(args.expected_shards):
+            payload = json.loads((shards_dir / f"shard-{i}.json").read_text(encoding="utf-8"))
+            shard_summaries.append(payload.get("summary", {}))
+            for j in payload.get("jobs", []):
+                try:
+                    merged_models.append(
+                        ProcessedJob(
+                            id=j["id"],
+                            external_id=j["external_id"],
+                            company_id=j["company_id"],
+                            company_name=j["company_name"],
+                            ats_provider=j["ats_provider"],
+                            title=j["title"],
+                            job_url=j["job_url"],
+                            role_category=RoleCategory(j.get("role_category", "software_general")),
+                            role_label=j.get("role_label", "Software Engineering"),
+                            location_raw=j.get("location_raw", ""),
+                            city=j.get("city", "Other-India"),
+                            work_mode=WorkMode(j.get("work_mode", "unknown")),
+                            is_india=bool(j.get("is_india", True)),
+                            min_years=j.get("min_years"),
+                            max_years=j.get("max_years"),
+                            experience_level=j.get("experience_level", "Any Experience"),
+                            skills=j.get("skills", []) if isinstance(j.get("skills"), list) else json.loads(j.get("skills") or "[]"),
+                            posted_at=datetime.fromisoformat(j["posted_at"]) if j.get("posted_at") else None,
+                            age_hours=j.get("age_hours"),
+                            is_fresh_24h=bool(j.get("is_fresh_24h", False)),
+                            first_seen_at=datetime.fromisoformat(j["first_seen_at"]) if j.get("first_seen_at") else datetime.now(),
+                            last_seen_at=datetime.fromisoformat(j["last_seen_at"]) if j.get("last_seen_at") else datetime.now(),
+                            summary=j.get("summary", ""),
+                        )
+                    )
+                except (KeyError, ValueError, TypeError):
+                    continue
+
+        inserted = db.save_processed_jobs(merged_models)
+        db.refresh_freshness_and_prune()
         res = db.export_with_lkg_guard(output_path=Path(args.output), force=args.force)
-        print(json.dumps({"shards_verified": len(shard_summaries), "export": res}, indent=2))
+        print(json.dumps({"shards_verified": len(shard_summaries), "merged_jobs": len(merged_models), "inserted": inserted, "export": res}, indent=2))
         if not res.get("exported"):
             sys.exit(1)
 

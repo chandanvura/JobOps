@@ -65,13 +65,19 @@ class MultiSourceOrchestrator:
         merged_jobs: list[RawJob] = []
         seen_ids: set[str] = set()
         last_result: SourceResult | None = None
+        any_incomplete = False
+        any_complete = False
+        pages_req = 0
+        pages_ok = 0
 
         for src in eligible:
             if src.source_dependency_group in blocked_groups:
+                any_incomplete = True
                 continue
 
             adapter = self.adapters.get(src.provider)
             if not adapter:
+                any_incomplete = True
                 continue
 
             scoped_company = company.model_copy(
@@ -82,35 +88,42 @@ class MultiSourceOrchestrator:
             )
             result = await call_adapter_source(adapter, scoped_company, client)
             last_result = result
+            pages_req += result.pages_requested
+            pages_ok += result.pages_succeeded
 
             for job in result.jobs:
                 if job.external_id not in seen_ids:
                     seen_ids.add(job.external_id)
                     merged_jobs.append(job)
 
-            if result.status == SourceStatus.VERIFIED_COMPLETE:
-                return SourceResult(
-                    jobs=merged_jobs,
-                    status=SourceStatus.VERIFIED_COMPLETE,
-                    advertised_count=result.advertised_count,
-                    raw_listing_count=result.raw_listing_count,
-                    unique_listing_count=len(merged_jobs),
-                    pages_requested=result.pages_requested,
-                    pages_succeeded=result.pages_succeeded,
-                    pagination_complete=True,
-                )
+            if result.status in (SourceStatus.VERIFIED_COMPLETE, SourceStatus.VERIFIED_EMPTY):
+                any_complete = True
+            else:
+                any_incomplete = True
 
             if result.status in (SourceStatus.RATE_LIMITED, SourceStatus.BLOCKED):
                 blocked_groups.add(src.source_dependency_group)
 
         if merged_jobs:
+            final_status = SourceStatus.PARTIAL if any_incomplete else SourceStatus.VERIFIED_COMPLETE
             return SourceResult(
                 jobs=merged_jobs,
-                status=SourceStatus.PARTIAL,
+                status=final_status,
                 raw_listing_count=len(merged_jobs),
                 unique_listing_count=len(merged_jobs),
-                pagination_complete=False,
-                coverage_warning="Recovered partial inventory from fallback source",
+                pages_requested=pages_req,
+                pages_succeeded=pages_ok,
+                pagination_complete=not any_incomplete,
+                coverage_warning="Combined inventory includes partial or failed sources" if any_incomplete else None,
+            )
+
+        if any_complete and not any_incomplete:
+            return SourceResult(
+                jobs=[],
+                status=SourceStatus.VERIFIED_EMPTY,
+                pages_requested=pages_req,
+                pages_succeeded=pages_ok,
+                pagination_complete=True,
             )
 
         return last_result or SourceResult(

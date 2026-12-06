@@ -61,6 +61,7 @@ def test_fallback_to_independent_source_on_failure_and_respects_dependency_group
         SourceRecord("ex-co", "s3", "feed", "feed", "https://example.com/jobs.xml", permission_status=PermissionStatus.LICENSED_PARTNER, source_dependency_group="xml_feed"),
     ]
     res = asyncio.run(orch.collect(_company(), sources, MagicMock()))
-    assert res.status == SourceStatus.VERIFIED_COMPLETE
+    assert res.status == SourceStatus.PARTIAL
+    assert res.coverage_warning is not None
     assert [j.external_id for j in res.jobs] == ["ok-1"]
     same_group.fetch_source.assert_not_called()
