@@ -27,6 +27,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { matchJobSearch, matchJobExperience, matchJobCity, calculateRelevanceScore, cleanJobText } from "./utils/jobUtils";
+import { jobOpsApi } from "./services/apiClient";
 
 const ALLOWED_SORTS = [
   "newest",
@@ -442,6 +443,17 @@ export const App: React.FC = () => {
       let loadedJobs: Job[] | null = null;
       let loadedCompanies: CompanyItem[] | null = null;
       let loadedTelemetryAt: string | null = null;
+
+      if (jobOpsApi.isConfigured()) {
+        try {
+          const apiData = await jobOpsApi.listJobs({ limit: 100 });
+          if (Array.isArray(apiData.jobs) && apiData.jobs.length > 0) {
+            loadedJobs = apiData.jobs as Job[];
+          }
+        } catch {
+          // Fall back to static catalog if live API is unreachable
+        }
+      }
 
       for (const basePath of candidatePaths) {
         const cleanBase = basePath.endsWith("/") ? basePath : `${basePath}/`;

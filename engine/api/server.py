@@ -3,14 +3,56 @@ import hmac
 import json
 import os
 import secrets
+import smtplib
 import sqlite3
 import time
+from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+import httpx
+
 from engine.storage.db import DEFAULT_DB_PATH, JobDatabase
+
+ALLOWED_CORS_ORIGINS = frozenset({
+    "https://chandanvura.github.io",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+})
+
+
+def send_alert_via_provider(payload: dict[str, Any]) -> bool:
+    """Delivers an alert payload via configured webhook or SMTP provider."""
+    webhook = os.environ.get("JOBOPS_WEBHOOK_URL", "").strip()
+    if webhook:
+        try:
+            resp = httpx.post(webhook, json=payload, timeout=10.0)
+            return 200 <= resp.status_code < 300
+        except (httpx.HTTPError, OSError):
+            return False
+
+    smtp_host = os.environ.get("SMTP_HOST", "").strip()
+    smtp_to = payload.get("email") or os.environ.get("JOBOPS_ALERT_TO", "").strip()
+    if smtp_host and smtp_to:
+        msg = EmailMessage()
+        msg["Subject"] = f"JobOps Alert: {len(payload.get('job_ids', []))} new matching roles"
+        msg["From"] = os.environ.get("SMTP_FROM", "alerts@jobops.local")
+        msg["To"] = smtp_to
+        msg.set_content(json.dumps(payload, indent=2))
+        try:
+            with smtplib.SMTP(smtp_host, int(os.environ.get("SMTP_PORT", "587")), timeout=10) as srv:
+                srv.starttls()
+                user = os.environ.get("SMTP_USER", "")
+                pw = os.environ.get("SMTP_PASS", "")
+                if user and pw:
+                    srv.login(user, pw)
+                srv.send_message(msg)
+            return True
+        except OSError:
+            return False
+    return False
 
 
 def _hash_password(password: str, salt: str | None = None) -> str:
@@ -314,11 +356,21 @@ def run_api_server(host: str = "127.0.0.1", port: int = 8000, db_path: Path = DE
     api = JobOpsAPI(db_path=db_path)
 
     class Handler(BaseHTTPRequestHandler):
+        def _cors_origin(self) -> str:
+            configured = os.environ.get("JOBOPS_CORS_ORIGIN", "").strip()
+            if configured:
+                return configured
+            req_origin = self.headers.get("Origin", "").strip()
+            if req_origin in ALLOWED_CORS_ORIGINS:
+                return req_origin
+            return "https://chandanvura.github.io"
+
         def _send(self, code: int, body: dict[str, Any]) -> None:
             raw = json.dumps(body).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
-            self.send_header("Access-Control-Allow-Origin", os.environ.get("JOBOPS_CORS_ORIGIN", "*"))
+            self.send_header("Access-Control-Allow-Origin", self._cors_origin())
+            self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
             self.send_header("Content-Length", str(len(raw)))
@@ -327,7 +379,8 @@ def run_api_server(host: str = "127.0.0.1", port: int = 8000, db_path: Path = DE
 
         def do_OPTIONS(self) -> None:
             self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", os.environ.get("JOBOPS_CORS_ORIGIN", "*"))
+            self.send_header("Access-Control-Allow-Origin", self._cors_origin())
+            self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
             self.end_headers()

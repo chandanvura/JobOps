@@ -23,6 +23,19 @@ async function requestJson<T>(path: string, options: RequestInit = {}, token?: s
 }
 
 export const jobOpsApi = {
+  isConfigured: () => Boolean(DEFAULT_API_BASE),
+
+  listJobs: (params?: { q?: string; city?: string; fresh?: boolean; limit?: number; offset?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.q) qs.set("q", params.q);
+    if (params?.city) qs.set("city", params.city);
+    if (params?.fresh) qs.set("fresh", "true");
+    if (params?.limit) qs.set("limit", String(params.limit));
+    if (params?.offset) qs.set("offset", String(params.offset));
+    const qStr = qs.toString();
+    return requestJson<{ total: number; jobs: unknown[] }>(`/api/jobs${qStr ? `?${qStr}` : ""}`);
+  },
+
   register: (email: string, password: string) =>
     requestJson<AuthResponse>("/api/auth/register", {
       method: "POST",
