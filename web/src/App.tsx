@@ -226,6 +226,31 @@ export const App: React.FC = () => {
       return null;
     }
   });
+
+  useEffect(() => {
+    if (!authToken || !jobOpsApi.isConfigured()) return;
+    let cancelled = false;
+    jobOpsApi
+      .listSavedJobs(authToken)
+      .then((res) => {
+        if (!cancelled && Array.isArray(res.saved_jobs)) {
+          setSavedJobIds(res.saved_jobs.map((s) => s.job_id));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAuthToken(null);
+          setAuthEmail(null);
+          try {
+            sessionStorage.removeItem("jobops_auth_token");
+            sessionStorage.removeItem("jobops_auth_email");
+          } catch {}
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authToken]);
   const [isFetching, setIsFetching] = useState(false);
   const [currentPage, setCurrentPage] = useState(initialUrlParams.page);
   const pageSize = 24;
