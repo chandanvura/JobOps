@@ -15446,5 +15446,149 @@
     "jobs_found": 4,
     "last_checked_at": "2026-12-06T05:33:45.740078+00:00",
     "status_code": 200
+  },
+  {
+    "id": "linear",
+    "name": "Linear",
+    "ats_provider": "ashby",
+    "ats_identifier": "linear",
+    "careers_url": "https://jobs.ashbyhq.com/linear",
+    "health_status": "healthy"
+  },
+  {
+    "id": "supabase",
+    "name": "Supabase",
+    "ats_provider": "ashby",
+    "ats_identifier": "supabase",
+    "careers_url": "https://jobs.ashbyhq.com/supabase",
+    "health_status": "healthy"
+  },
+  {
+    "id": "openai",
+    "name": "OpenAI",
+    "ats_provider": "ashby",
+    "ats_identifier": "openai",
+    "careers_url": "https://jobs.ashbyhq.com/openai",
+    "health_status": "healthy"
+  },
+  {
+    "id": "scaleai",
+    "name": "Scale AI",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "scaleai",
+    "careers_url": "https://boards.greenhouse.io/scaleai",
+    "health_status": "healthy"
+  },
+  {
+    "id": "airtable",
+    "name": "Airtable",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "airtable",
+    "careers_url": "https://boards.greenhouse.io/airtable",
+    "health_status": "healthy"
+  },
+  {
+    "id": "brex",
+    "name": "Brex",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "brex",
+    "careers_url": "https://boards.greenhouse.io/brex",
+    "health_status": "healthy"
+  },
+  {
+    "id": "gusto",
+    "name": "Gusto",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "gusto",
+    "careers_url": "https://boards.greenhouse.io/gusto",
+    "health_status": "healthy"
+  },
+  {
+    "id": "chime",
+    "name": "Chime",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "chime",
+    "careers_url": "https://boards.greenhouse.io/chime",
+    "health_status": "healthy"
+  },
+  {
+    "id": "netlify",
+    "name": "Netlify",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "netlify",
+    "careers_url": "https://boards.greenhouse.io/netlify",
+    "health_status": "healthy"
+  },
+  {
+    "id": "render",
+    "name": "Render",
+    "ats_provider": "ashby",
+    "ats_identifier": "render",
+    "careers_url": "https://jobs.ashbyhq.com/render",
+    "health_status": "healthy"
+  },
+  {
+    "id": "reddit",
+    "name": "Reddit",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "reddit",
+    "careers_url": "https://boards.greenhouse.io/reddit",
+    "health_status": "healthy"
+  },
+  {
+    "id": "discord",
+    "name": "Discord",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "discord",
+    "careers_url": "https://boards.greenhouse.io/discord",
+    "health_status": "healthy"
+  },
+  {
+    "id": "lyft",
+    "name": "Lyft",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "lyft",
+    "careers_url": "https://boards.greenhouse.io/lyft",
+    "health_status": "healthy"
+  },
+  {
+    "id": "instacart",
+    "name": "Instacart",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "instacart",
+    "careers_url": "https://boards.greenhouse.io/instacart",
+    "health_status": "healthy"
+  },
+  {
+    "id": "robinhood",
+    "name": "Robinhood",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "robinhood",
+    "careers_url": "https://boards.greenhouse.io/robinhood",
+    "health_status": "healthy"
+  },
+  {
+    "id": "coursera",
+    "name": "Coursera",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "coursera",
+    "careers_url": "https://boards.greenhouse.io/coursera",
+    "health_status": "healthy"
+  },
+  {
+    "id": "ramp",
+    "name": "Ramp",
+    "ats_provider": "ashby",
+    "ats_identifier": "ramp",
+    "careers_url": "https://jobs.ashbyhq.com/ramp",
+    "health_status": "healthy"
+  },
+  {
+    "id": "verkada",
+    "name": "Verkada",
+    "ats_provider": "greenhouse",
+    "ats_identifier": "verkada",
+    "careers_url": "https://boards.greenhouse.io/verkada",
+    "health_status": "healthy"
   }
 ]
