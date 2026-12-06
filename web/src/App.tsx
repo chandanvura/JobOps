@@ -583,13 +583,19 @@ export const App: React.FC = () => {
 
       if (exists) {
         if (authToken && jobOpsApi.isConfigured()) {
-          jobOpsApi.deleteSavedJob(authToken, job.id).catch(() => {});
+          jobOpsApi.deleteSavedJob(authToken, job.id).catch(() => {
+            setSavedJobIds((current) => (current.includes(job.id) ? current : [...current, job.id]));
+            addToast("error", "Failed to remove saved job from server.");
+          });
         }
         addToast("info", `Removed "${cleanJobText(job.title)}" from pipeline.`, undefined, {
           label: "Undo",
           onClick: () => {
             if (authToken && jobOpsApi.isConfigured()) {
-              jobOpsApi.saveJob(authToken, job.id).catch(() => {});
+              jobOpsApi.saveJob(authToken, job.id).catch(() => {
+                setSavedJobIds((current) => current.filter((id) => id !== job.id));
+                addToast("error", "Failed to restore saved job on server.");
+              });
             }
             setSavedJobIds((current) => {
               const restored = [...current, job.id];
@@ -603,7 +609,10 @@ export const App: React.FC = () => {
         });
       } else {
         if (authToken && jobOpsApi.isConfigured()) {
-          jobOpsApi.saveJob(authToken, job.id).catch(() => {});
+          jobOpsApi.saveJob(authToken, job.id).catch(() => {
+            setSavedJobIds((current) => current.filter((id) => id !== job.id));
+            addToast("error", "Failed to save job on server.");
+          });
         }
         addToast("success", `Saved "${cleanJobText(job.title)}" at ${job.company_name} to your pipeline.`, "Job Saved");
       }
