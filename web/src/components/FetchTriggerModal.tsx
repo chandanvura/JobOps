@@ -6,10 +6,6 @@ import {
   CheckCircle2,
   ExternalLink,
   AlertTriangle,
-  Send,
-  ShieldAlert,
-  GitBranch,
-  Key,
 } from "lucide-react";
 import { cleanJobText, sanitizeExternalUrl } from "../utils/jobUtils";
 
@@ -68,16 +64,8 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  // Real GitHub Ingestion Telemetry State
+  // Catalog Sync Telemetry State
   const [workflowRun, setWorkflowRun] = useState<WorkflowRunInfo | null>(null);
-  const [isLoadingRun, setIsLoadingRun] = useState(false);
-  const [runFetchError, setRunFetchError] = useState<string | null>(null);
-
-  // In-Page Maintainer Dispatch Token (strictly ephemeral in memory)
-  const [githubPat, setGithubPat] = useState("");
-  const [showPatInput, setShowPatInput] = useState(false);
-  const [isDispatching, setIsDispatching] = useState(false);
-  const [dispatchResult, setDispatchResult] = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
   // Local submissions registry
   const [localSubmissions, setLocalSubmissions] = useState<CustomAtsSubmission[]>(() => {
@@ -91,8 +79,6 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
 
   // Query authentic GitHub Actions status from GitHub REST API
   const fetchWorkflowStatus = async () => {
-    setIsLoadingRun(true);
-    setRunFetchError(null);
     try {
       const res = await fetch(
         "https://api.github.com/repos/chandanvura/JobOps/actions/workflows/ingest.yml/runs?per_page=1",
@@ -103,12 +89,6 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
         }
       );
       if (!res.ok) {
-        if (res.status === 403) {
-          setRunFetchError("GitHub API rate limit reached. Telemetry will retry automatically.");
-        } else {
-          setRunFetchError(`GitHub API responded with HTTP ${res.status}`);
-        }
-        setIsLoadingRun(false);
         return;
       }
       const data = await res.json();
@@ -123,10 +103,8 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
           updated_at: run.updated_at,
         });
       }
-    } catch (err) {
-      setRunFetchError("Failed to reach GitHub API for live workflow telemetry.");
-    } finally {
-      setIsLoadingRun(false);
+    } catch {
+      // Ignore telemetry fetch errors
     }
   };
 
@@ -149,54 +127,6 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
-
-  // In-Page Dispatch using user-provided ephemeral PAT
-  const handleInPageDispatch = async () => {
-    if (!githubPat.trim()) {
-      setDispatchResult({ type: "error", msg: "Please enter a valid GitHub token with actions:write scope." });
-      return;
-    }
-
-    setIsDispatching(true);
-    setDispatchResult(null);
-
-    try {
-      const res = await fetch(
-        "https://api.github.com/repos/chandanvura/JobOps/actions/workflows/ingest.yml/dispatches",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${githubPat.trim()}`,
-            Accept: "application/vnd.github.v3+json",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ ref: "main", inputs: { all_time: false } }),
-        }
-      );
-
-      if (res.status === 204) {
-        setDispatchResult({
-          type: "success",
-          msg: "Workflow dispatch accepted by GitHub! Ingestion is now running on GitHub Actions.",
-        });
-        setTimeout(fetchWorkflowStatus, 2500);
-      } else {
-        const errJson = await res.json().catch(() => null);
-        const errMsg = errJson?.message || `HTTP ${res.status}`;
-        setDispatchResult({
-          type: "error",
-          msg: `GitHub rejected dispatch: ${errMsg}. Check token permissions.`,
-        });
-      }
-    } catch (err) {
-      setDispatchResult({
-        type: "error",
-        msg: "Network error attempting to dispatch GitHub Actions workflow.",
-      });
-    } finally {
-      setIsDispatching(false);
-    }
-  };
 
   const handleAddCompany = (e: React.FormEvent) => {
     e.preventDefault();
