@@ -288,95 +288,29 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
           </button>
         </div>
 
-        {/* Real GitHub Actions Ingestion Telemetry */}
+        {/* Catalog Sync Status (Friend-safe, no GitHub links) */}
         <div className="bg-brand-elevated rounded-2xl p-4 border border-brand-border mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-secondary flex items-center gap-1.5">
-              <GitBranch className="w-3.5 h-3.5 text-brand-primary" />
-              <span>GitHub Actions Ingestion Status</span>
-            </span>
-            <button
-              onClick={fetchWorkflowStatus}
-              disabled={isLoadingRun}
-              className="text-[11px] text-brand-secondary hover:text-brand-text flex items-center gap-1"
-              title="Refresh live workflow status"
-            >
-              <RefreshCw className={`w-3 h-3 ${isLoadingRun ? "animate-spin" : ""}`} />
-              <span>Check Status</span>
-            </button>
-          </div>
-
-          {workflowRun ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-brand-secondary">Latest Pipeline Run:</span>
-                <span className="font-mono font-medium text-brand-text">Run #{workflowRun.id}</span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-brand-secondary">Execution State:</span>
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  {workflowRun.status === "in_progress" ? (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20 text-[11px] flex items-center gap-1">
-                      <RefreshCw className="w-2.5 h-2.5 animate-spin" /> In Progress
-                    </span>
-                  ) : workflowRun.conclusion === "success" ? (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[11px] flex items-center gap-1">
-                      <CheckCircle2 className="w-2.5 h-2.5" /> Succeeded ({formatRunAge(workflowRun.updated_at)})
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20 text-[11px] flex items-center gap-1">
-                      <AlertTriangle className="w-2.5 h-2.5" /> {workflowRun.conclusion || workflowRun.status}
-                    </span>
-                  )}
-                </span>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between gap-2 border-t border-brand-border/60">
-                <a
-                  href={workflowRun.html_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-brand-primary hover:underline flex items-center gap-1"
-                >
-                  <span>View Run Logs on GitHub</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-                <button
-                  onClick={onTriggerRefresh}
-                  disabled={isFetching}
-                  className="text-xs px-2.5 py-1 rounded-lg bg-brand-surface border border-brand-border hover:bg-brand-elevated text-brand-text flex items-center gap-1.5 transition-colors"
-                >
-                  <RefreshCw className={`w-3 h-3 ${isFetching ? "animate-spin" : ""}`} />
-                  <span>Sync Catalog Now</span>
-                </button>
-              </div>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-secondary block">
+                Catalog Sync
+              </span>
+              <span className="text-xs text-brand-text">
+                {workflowRun?.updated_at
+                  ? `Last synced ${formatRunAge(workflowRun.updated_at)}`
+                  : "Check for the latest job postings"}
+              </span>
             </div>
-          ) : runFetchError ? (
-            <p className="text-xs text-amber-500">{runFetchError}</p>
-          ) : (
-            <p className="text-xs text-brand-secondary">Connecting to GitHub Actions telemetry...</p>
-          )}
-
-          {/* Trigger Options */}
-          <div className="mt-3 pt-3 border-t border-brand-border/60 flex flex-col sm:flex-row gap-2">
-            <a
-              href="https://github.com/chandanvura/JobOps/actions/workflows/ingest.yml"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 py-2 px-3 rounded-xl bg-brand-primary hover:bg-brand-hover text-white font-semibold text-xs text-center flex items-center justify-center gap-1.5 transition-colors shadow-sm"
-            >
-              <span>Run via GitHub Actions</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-
             <button
-              onClick={() => setShowPatInput((prev) => !prev)}
-              className="py-2 px-3 rounded-xl bg-brand-surface border border-brand-border hover:bg-brand-elevated text-brand-secondary hover:text-brand-text font-medium text-xs flex items-center justify-center gap-1.5 transition-colors"
+              onClick={onTriggerRefresh}
+              disabled={isFetching}
+              className="py-2 px-3.5 rounded-xl bg-brand-primary hover:bg-brand-hover text-white font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-50"
             >
-              <Key className="w-3.5 h-3.5" />
-              <span>{showPatInput ? "Hide Dispatch" : "In-Page Dispatch"}</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
+              <span>{isFetching ? "Syncing..." : "Sync Catalog Now"}</span>
             </button>
           </div>
+        </div>
 
           {/* Ephemeral PAT in-page dispatch box */}
           {showPatInput && (
