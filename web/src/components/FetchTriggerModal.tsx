@@ -200,7 +200,7 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
         <div className="flex items-center justify-between pb-4 border-b border-brand-border mb-4">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-brand-elevated border border-brand-border flex items-center justify-center text-brand-primary">
-              <RefreshCw className={`w-4 h-4 ${isFetching || isDispatching ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} />
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-brand-text">
