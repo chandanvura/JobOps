@@ -312,43 +312,6 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
           </div>
         </div>
 
-          {/* Ephemeral PAT in-page dispatch box */}
-          {showPatInput && (
-            <div className="mt-3 p-3 rounded-xl bg-brand-surface border border-brand-border space-y-2">
-              <div className="flex items-center gap-1.5 text-xs text-brand-secondary">
-                <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-                <span>Ephemeral token held in memory only (never saved).</span>
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  placeholder="ghp_... (actions:write)"
-                  value={githubPat}
-                  onChange={(e) => setGithubPat(e.target.value)}
-                  className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-brand-border bg-brand-elevated text-brand-text font-mono placeholder:text-brand-muted"
-                />
-                <button
-                  onClick={handleInPageDispatch}
-                  disabled={isDispatching || !githubPat.trim()}
-                  className="px-3 py-1.5 rounded-lg bg-brand-primary hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50 transition-colors flex items-center gap-1"
-                >
-                  <Send className="w-3 h-3" />
-                  <span>{isDispatching ? "Dispatching..." : "Dispatch"}</span>
-                </button>
-              </div>
-              {dispatchResult && (
-                <p
-                  className={`text-xs ${
-                    dispatchResult.type === "success" ? "text-emerald-500" : "text-rose-500"
-                  }`}
-                >
-                  {dispatchResult.msg}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
         {/* Section 2: Add New ATS Source */}
         <div>
           <div className="flex items-center justify-between mb-1">
