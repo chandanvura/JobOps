@@ -20,20 +20,20 @@ env:
 jobs:
   health-sweep:
     name: Probe All Employer Career Portals
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           persist-credentials: true
 
       - name: Set up uv & Python 3.12
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
           activate-environment: true
