@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from "react";
 import { Job, FilterState } from "./types/job";
 import { Navbar } from "./components/Navbar";
 import { FilterSidebar } from "./components/FilterSidebar";
@@ -18,10 +18,11 @@ import {
   Filter,
   ChevronLeft,
   ChevronRight,
-  Zap,
+  Clock,
   AlertCircle,
   SlidersHorizontal,
   LayoutGrid,
+  List,
   Rows3,
   ArrowUpDown,
   HelpCircle,
@@ -167,6 +168,15 @@ export const App: React.FC = () => {
     return () => clearTimeout(handler);
   }, [searchInput]);
 
+  const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
+    try {
+      const saved = localStorage.getItem("jobops_view_mode");
+      return saved === "grid" ? "grid" : "list";
+    } catch {
+      return "list";
+    }
+  });
+
   const [density, setDensity] = useState<"comfortable" | "compact">(() => {
     try {
       return (localStorage.getItem("jobops_density") as "comfortable" | "compact") || "comfortable";
@@ -192,7 +202,13 @@ export const App: React.FC = () => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Persist density preference
+  // Persist viewMode & density preferences
+  useEffect(() => {
+    try {
+      localStorage.setItem("jobops_view_mode", viewMode);
+    } catch {}
+  }, [viewMode]);
+
   useEffect(() => {
     try {
       localStorage.setItem("jobops_density", density);
@@ -326,9 +342,72 @@ export const App: React.FC = () => {
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   }, [themeMode, setThemeMode, addToast, currentTab]);
 
-  // Sync state back to URL parameters safely with complete dependency array
-  const updateUrlState = useCallback(() => {
+  // URL synchronization refs to distinguish initial mount, popstate, debounced search, and committed filter changes
+  const isPopStateRef = useRef(false);
+  const hasInitializedUrlRef = useRef(false);
+  const pendingDeepLinkJobIdRef = useRef<string | null>(initialUrlParams.jobId);
+  const prevUrlStateRef = useRef<{
+    searchQuery: string;
+    nonSearchKey: string;
+    filtersRef: FilterState;
+    sortBy: string;
+  } | null>(null);
+
+  const nonSearchUrlKey = useMemo(() => {
+    const roles =
+      filters.roles && filters.roles.length > 0
+        ? filters.roles
+        : filters.roleCategory && filters.roleCategory !== "all"
+        ? [filters.roleCategory]
+        : [];
+    const exp =
+      filters.experienceLevels && filters.experienceLevels.length > 0
+        ? filters.experienceLevels
+        : filters.experienceLevel && filters.experienceLevel !== "All"
+        ? [filters.experienceLevel]
+        : [];
+    const cities =
+      filters.cities && filters.cities.length > 0
+        ? filters.cities
+        : filters.city && filters.city !== "All"
+        ? [filters.city]
+        : [];
+    const modes =
+      filters.workModes && filters.workModes.length > 0
+        ? filters.workModes
+        : filters.workMode && filters.workMode !== "all"
+        ? [filters.workMode]
+        : [];
+    const jobId = selectedJob?.id || (loading ? pendingDeepLinkJobIdRef.current : null);
+    return JSON.stringify({
+      currentTab,
+      roles,
+      exp,
+      cities,
+      modes,
+      freshOnly: filters.freshOnly,
+      selectedSkills: filters.selectedSkills || [],
+      sortBy,
+      currentPage,
+      jobId,
+    });
+  }, [currentTab, filters, sortBy, currentPage, selectedJob, loading]);
+
+  // Sync state back to URL parameters:
+  // - replaceState on initial mount normalization or ongoing debounced search-input changes
+  // - pushState on intentional committed filter/tab/sort/page/job changes
+  // - skip during popstate (browser Back/Forward)
+  useEffect(() => {
     try {
+      const filtersOrSortChanged =
+        prevUrlStateRef.current !== null &&
+        (prevUrlStateRef.current.filtersRef !== filters || prevUrlStateRef.current.sortBy !== sortBy);
+
+      // If a user filter/sort change just occurred while on page > 1, wait for currentPage to reset to 1
+      if (!isPopStateRef.current && filtersOrSortChanged && currentPage > 1) {
+        return;
+      }
+
       const params = new URLSearchParams();
       if (currentTab === "companies") {
         params.set("tab", "companies");
@@ -372,26 +451,68 @@ export const App: React.FC = () => {
       if (currentPage > 1) {
         params.set("page", String(currentPage));
       }
-      if (selectedJob) {
-        params.set("job", selectedJob.id);
+      const effectiveJobId = selectedJob?.id || (loading ? pendingDeepLinkJobIdRef.current : null);
+      if (effectiveJobId) {
+        params.set("job", effectiveJobId);
       }
 
       const queryString = params.toString();
       const newUrl = queryString ? `${window.location.pathname}?${queryString}` : window.location.pathname;
-    if (newUrl !== window.location.pathname + window.location.search) {
-      window.history.pushState({}, "", newUrl);
-    }
-    } catch {}
-  }, [currentTab, filters, sortBy, currentPage, selectedJob]);
+      const currentUrl = window.location.pathname + window.location.search;
 
-  useEffect(() => {
-    updateUrlState();
-  }, [updateUrlState]);
+      if (!hasInitializedUrlRef.current) {
+        hasInitializedUrlRef.current = true;
+        prevUrlStateRef.current = {
+          searchQuery: filters.searchQuery,
+          nonSearchKey: nonSearchUrlKey,
+          filtersRef: filters,
+          sortBy,
+        };
+        if (newUrl !== currentUrl) {
+          window.history.replaceState({}, "", newUrl);
+        }
+        return;
+      }
+
+      if (isPopStateRef.current) {
+        isPopStateRef.current = false;
+        prevUrlStateRef.current = {
+          searchQuery: filters.searchQuery,
+          nonSearchKey: nonSearchUrlKey,
+          filtersRef: filters,
+          sortBy,
+        };
+        return;
+      }
+
+      const prev = prevUrlStateRef.current;
+      const onlySearchChanged =
+        prev !== null &&
+        prev.nonSearchKey === nonSearchUrlKey &&
+        prev.searchQuery !== filters.searchQuery;
+
+      prevUrlStateRef.current = {
+        searchQuery: filters.searchQuery,
+        nonSearchKey: nonSearchUrlKey,
+        filtersRef: filters,
+        sortBy,
+      };
+
+      if (newUrl !== currentUrl) {
+        if (onlySearchChanged) {
+          window.history.replaceState({}, "", newUrl);
+        } else {
+          window.history.pushState({}, "", newUrl);
+        }
+      }
+    } catch {}
+  }, [currentTab, filters, sortBy, currentPage, selectedJob, loading, nonSearchUrlKey]);
 
   // Handle Browser Back & Forward Popstate Navigation
   useEffect(() => {
     const handlePopState = () => {
       try {
+        isPopStateRef.current = true;
         const sp = new URLSearchParams(window.location.search);
         const q = (sp.get("q") || "").slice(0, 100).replace(/[<>]/g, "");
 
@@ -554,11 +675,13 @@ export const App: React.FC = () => {
         } catch {}
 
         // Check if a deep-linked job_id was in URL
-        if (initialUrlParams.jobId) {
-          const match = loadedJobs.find((j) => j.id === initialUrlParams.jobId);
+        if (pendingDeepLinkJobIdRef.current) {
+          const match = loadedJobs.find((j) => j.id === pendingDeepLinkJobIdRef.current);
           if (match) setSelectedJob(match);
+          pendingDeepLinkJobIdRef.current = null;
         }
       } else if (!sessionStorage.getItem("jobops_cached_jobs")) {
+        pendingDeepLinkJobIdRef.current = null;
         setError("Could not load jobs catalog. Check connection or reload.");
       }
 
@@ -796,8 +919,20 @@ export const App: React.FC = () => {
     });
   }, [filteredJobs, sortBy, filters.searchQuery, filters.selectedSkills, filters.roleCategory]);
 
+  const prevPageResetRef = useRef<{ filters: FilterState; sortBy: string } | null>(null);
   useEffect(() => {
-    setCurrentPage(1);
+    if (prevPageResetRef.current === null) {
+      prevPageResetRef.current = { filters, sortBy };
+      return;
+    }
+    if (isPopStateRef.current) {
+      prevPageResetRef.current = { filters, sortBy };
+      return;
+    }
+    if (prevPageResetRef.current.filters !== filters || prevPageResetRef.current.sortBy !== sortBy) {
+      prevPageResetRef.current = { filters, sortBy };
+      setCurrentPage(1);
+    }
   }, [filters, sortBy]);
 
   const totalPages = Math.ceil(sortedJobs.length / pageSize) || 1;
@@ -921,30 +1056,30 @@ export const App: React.FC = () => {
           </Suspense>
         ) : (
           <>
-            {/* Compact Architectural Masthead — opens directly into live workspace above the fold */}
+            {/* Editorial Masthead */}
             <div className="mb-5 sm:mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-brand-borderSubtle">
               <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-brand-text leading-tight">
+                <h1 className="font-serif text-2xl sm:text-3xl lg:text-[2rem] font-semibold tracking-tight text-brand-text leading-tight">
                   Engineering jobs
                 </h1>
                 <p className="text-xs sm:text-sm text-brand-secondary mt-1 max-w-2xl">
                   Find engineering opportunities directly from company career pages.
                 </p>
               </div>
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-brand-secondary flex-shrink-0">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 radar-beacon flex-shrink-0" aria-hidden="true" />
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Strict 24h cycle</span>
-                {lastSyncedAt && (() => {
-                  const diffMins = Math.max(0, Math.round((Date.now() - new Date(lastSyncedAt).getTime()) / 60000));
-                  const label = diffMins < 60 ? `${diffMins}m ago` : `${Math.round(diffMins / 60)}h ago`;
-                  return (
-                    <>
-                      <span className="text-brand-muted" aria-hidden="true">·</span>
-                      <span className="text-brand-muted tabular-nums">synced {label}</span>
-                    </>
-                  );
-                })()}
-              </div>
+              {lastSyncedAt && (() => {
+                const syncDate = new Date(lastSyncedAt);
+                const diffMins = Math.max(0, Math.round((Date.now() - syncDate.getTime()) / 60000));
+                const label = diffMins < 60 ? `${diffMins}m ago` : `${Math.round(diffMins / 60)}h ago`;
+                return (
+                  <div
+                    className="inline-flex items-center gap-1.5 text-xs font-mono text-brand-muted flex-shrink-0 tabular-nums"
+                    title={`Last synced ${syncDate.toLocaleString()}`}
+                  >
+                    <Clock className="w-3.5 h-3.5 text-brand-muted" aria-hidden="true" />
+                    <span>Last synced {label}</span>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Mobile Search & Filter Action Bar */}
@@ -982,15 +1117,15 @@ export const App: React.FC = () => {
 
               <section className="flex-1 w-full min-w-0">
                 {/* Results Header Bar */}
-                <div className="bg-brand-surface p-4 rounded-[20px] border border-brand-border mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm transition-colors">
+                <div className="bg-brand-surface p-3.5 sm:p-4 rounded-[14px] border border-brand-border mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm transition-colors">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm sm:text-base font-bold text-brand-text tabular-nums">
-                      {filteredJobs.length.toLocaleString()} openings verified
+                      {filteredJobs.length.toLocaleString()} {filteredJobs.length === 1 ? "job" : "jobs"}
                     </span>
                     {filters.freshOnly && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                        <Zap className="w-3 h-3 text-emerald-500 fill-emerald-500" />
-                        <span>24h fresh</span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium px-2 py-0.5 rounded-md bg-brand-accentSoft text-brand-primary border border-brand-primary/25">
+                        <Clock className="w-3 h-3" />
+                        <span>Last 24h</span>
                       </span>
                     )}
                     {filters.searchQuery && (
@@ -1002,7 +1137,7 @@ export const App: React.FC = () => {
 
                   <div className="flex items-center gap-2 flex-wrap text-xs">
                     {/* Sort Dropdown */}
-                    <div className="flex items-center gap-1.5 bg-brand-elevated border border-brand-border rounded-xl px-2.5 py-1 text-brand-text">
+                    <div className="flex items-center gap-1.5 bg-brand-elevated border border-brand-border rounded-xl px-2.5 py-1 text-brand-text min-h-[36px]">
                       <ArrowUpDown className="w-3.5 h-3.5 text-brand-secondary" />
                       <label htmlFor="sort-select" className="sr-only">Sort jobs by</label>
                       <select
@@ -1011,7 +1146,7 @@ export const App: React.FC = () => {
                         onChange={(e) => setSortBy(e.target.value)}
                         className="bg-transparent border-none text-brand-text font-medium text-xs focus:outline-none cursor-pointer pr-1"
                       >
-                        <option value="newest" className="bg-brand-surface text-brand-text">Newest verified</option>
+                        <option value="newest" className="bg-brand-surface text-brand-text">Newest first</option>
                         <option value="relevance" className="bg-brand-surface text-brand-text">Most relevant</option>
                         <option value="experience_asc" className="bg-brand-surface text-brand-text">Experience (low to high)</option>
                         <option value="experience_desc" className="bg-brand-surface text-brand-text">Experience (high to low)</option>
@@ -1021,28 +1156,77 @@ export const App: React.FC = () => {
 
                     {/* Freshness Toggle */}
                     <button
+                      type="button"
                       onClick={() => setFilters((prev) => ({ ...prev, freshOnly: !prev.freshOnly }))}
-                      className={`px-3 py-1.5 rounded-[12px] border font-semibold btn-tactile min-h-[36px] ${
+                      aria-pressed={filters.freshOnly}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-semibold btn-tactile min-h-[36px] ${
                         filters.freshOnly
-                          ? "bg-brand-primary text-white font-bold border-brand-hover shadow-sm"
+                          ? "bg-brand-primary text-white border-brand-hover shadow-sm"
                           : "bg-brand-elevated text-brand-secondary border-brand-border hover:text-brand-text hover:border-brand-primary/40"
                       }`}
                     >
-                      ⚡ 24h ({freshCount})
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>24h ({freshCount})</span>
                     </button>
 
-                    {/* Density Toggle */}
+                    {/* List / Grid View Mode Segmented Control */}
+                    <div
+                      className="inline-flex items-center bg-brand-elevated border border-brand-border rounded-xl p-0.5 min-h-[36px]"
+                      role="group"
+                      aria-label="Layout view mode"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => runViewTransition(() => setViewMode("list"))}
+                        aria-pressed={viewMode === "list"}
+                        title="List view"
+                        aria-label="List view"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[9px] text-xs font-medium transition-colors ${
+                          viewMode === "list"
+                            ? "bg-brand-surface text-brand-text shadow-sm border border-brand-borderSubtle"
+                            : "text-brand-secondary hover:text-brand-text"
+                        }`}
+                      >
+                        <List className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">List</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => runViewTransition(() => setViewMode("grid"))}
+                        aria-pressed={viewMode === "grid"}
+                        title="Grid view (2 columns)"
+                        aria-label="Grid view"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[9px] text-xs font-medium transition-colors ${
+                          viewMode === "grid"
+                            ? "bg-brand-surface text-brand-text shadow-sm border border-brand-borderSubtle"
+                            : "text-brand-secondary hover:text-brand-text"
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Grid</span>
+                      </button>
+                    </div>
+
+                    {/* Separate Comfortable / Compact Density Toggle */}
                     <button
+                      type="button"
                       onClick={() => runViewTransition(() => setDensity((d) => (d === "comfortable" ? "compact" : "comfortable")))}
-                      className="p-2 rounded-xl border border-brand-border bg-brand-elevated hover:bg-brand-surface text-brand-secondary hover:text-brand-text btn-tactile min-h-[36px] min-w-[36px] flex items-center justify-center"
+                      aria-pressed={density === "compact"}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium btn-tactile min-h-[36px] ${
+                        density === "compact"
+                          ? "bg-brand-accentSoft text-brand-primary border-brand-primary/30"
+                          : "bg-brand-elevated text-brand-secondary border-brand-border hover:bg-brand-surface hover:text-brand-text"
+                      }`}
                       title={density === "comfortable" ? "Switch to compact density (D)" : "Switch to comfortable density (D)"}
                       aria-label={density === "comfortable" ? "Switch to compact density" : "Switch to comfortable density"}
                     >
-                      {density === "comfortable" ? <Rows3 className="w-4 h-4" /> : <LayoutGrid className="w-4 h-4" />}
+                      <Rows3 className="w-3.5 h-3.5" />
+                      <span className="hidden md:inline">{density === "compact" ? "Compact" : "Comfortable"}</span>
                     </button>
 
                     {/* Shortcuts Modal Trigger */}
                     <button
+                      type="button"
                       onClick={() => setIsShortcutsModalOpen(true)}
                       className="p-2 rounded-xl border border-brand-border bg-brand-elevated hover:bg-brand-surface text-brand-secondary hover:text-brand-text btn-tactile min-h-[36px] min-w-[36px] hidden sm:flex items-center justify-center"
                       title="Keyboard shortcuts (?)"
@@ -1060,23 +1244,57 @@ export const App: React.FC = () => {
                   (filters.workModes && filters.workModes.length > 0) ||
                   (filters.selectedSkills && filters.selectedSkills.length > 0) ||
                   filters.freshOnly ||
-                  filters.searchQuery) && (
-                  <div className="flex items-center gap-1.5 flex-wrap mb-4 px-1">
+                  filters.searchQuery.trim()) && (
+                  <div className="flex items-center gap-1.5 flex-wrap mb-4 px-0.5">
                     <span className="text-[11px] font-medium text-brand-muted mr-1">Active filters:</span>
+                    {filters.searchQuery.trim() && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-surface text-brand-text border border-brand-border">
+                        <span className="font-mono">&ldquo;{filters.searchQuery.trim()}&rdquo;</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchInput("");
+                            setFilters((prev) => ({ ...prev, searchQuery: "" }));
+                          }}
+                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5 leading-none"
+                          aria-label="Clear search query"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                    {filters.freshOnly && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-accentSoft text-brand-primary border border-brand-primary/30 font-medium">
+                        <span>Last 24h</span>
+                        <button
+                          type="button"
+                          onClick={() => setFilters((prev) => ({ ...prev, freshOnly: false }))}
+                          className="hover:text-brand-hover p-0.5 rounded-full ml-0.5 leading-none"
+                          aria-label="Remove Last 24h filter"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
                     {filters.roles?.map((r) => (
                       <span
                         key={r}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-elevated text-brand-text border border-brand-border"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-surface text-brand-text border border-brand-border"
                       >
-                        <span className="capitalize">{r.replace("_", " ")}</span>
+                        <span className="capitalize">{r.replace(/_/g, " ")}</span>
                         <button
+                          type="button"
                           onClick={() =>
-                            setFilters((prev) => ({
-                              ...prev,
-                              roles: prev.roles?.filter((item) => item !== r) || [],
-                            }))
+                            setFilters((prev) => {
+                              const nextRoles = prev.roles?.filter((item) => item !== r) || [];
+                              return {
+                                ...prev,
+                                roles: nextRoles,
+                                roleCategory: nextRoles.length === 1 ? nextRoles[0] : nextRoles.length === 0 ? "all" : nextRoles[0],
+                              };
+                            })
                           }
-                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5"
+                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5 leading-none"
                           aria-label={`Remove filter ${r}`}
                         >
                           ×
@@ -1086,17 +1304,22 @@ export const App: React.FC = () => {
                     {filters.experienceLevels?.map((exp) => (
                       <span
                         key={exp}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-elevated text-brand-text border border-brand-border"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-surface text-brand-text border border-brand-border"
                       >
                         <span>{exp}</span>
                         <button
+                          type="button"
                           onClick={() =>
-                            setFilters((prev) => ({
-                              ...prev,
-                              experienceLevels: prev.experienceLevels?.filter((item) => item !== exp) || [],
-                            }))
+                            setFilters((prev) => {
+                              const nextExp = prev.experienceLevels?.filter((item) => item !== exp) || [];
+                              return {
+                                ...prev,
+                                experienceLevels: nextExp,
+                                experienceLevel: nextExp.length === 1 ? nextExp[0] : nextExp.length === 0 ? "All" : nextExp[0],
+                              };
+                            })
                           }
-                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5"
+                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5 leading-none"
                           aria-label={`Remove filter ${exp}`}
                         >
                           ×
@@ -1106,17 +1329,22 @@ export const App: React.FC = () => {
                     {filters.cities?.map((city) => (
                       <span
                         key={city}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-elevated text-brand-text border border-brand-border"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-surface text-brand-text border border-brand-border"
                       >
                         <span>{city}</span>
                         <button
+                          type="button"
                           onClick={() =>
-                            setFilters((prev) => ({
-                              ...prev,
-                              cities: prev.cities?.filter((item) => item !== city) || [],
-                            }))
+                            setFilters((prev) => {
+                              const nextCities = prev.cities?.filter((item) => item !== city) || [];
+                              return {
+                                ...prev,
+                                cities: nextCities,
+                                city: nextCities.length === 1 ? nextCities[0] : nextCities.length === 0 ? "All" : nextCities[0],
+                              };
+                            })
                           }
-                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5"
+                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5 leading-none"
                           aria-label={`Remove filter ${city}`}
                         >
                           ×
@@ -1126,17 +1354,22 @@ export const App: React.FC = () => {
                     {filters.workModes?.map((mode) => (
                       <span
                         key={mode}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-elevated text-brand-text border border-brand-border"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-surface text-brand-text border border-brand-border"
                       >
                         <span className="capitalize">{mode}</span>
                         <button
+                          type="button"
                           onClick={() =>
-                            setFilters((prev) => ({
-                              ...prev,
-                              workModes: prev.workModes?.filter((item) => item !== mode) || [],
-                            }))
+                            setFilters((prev) => {
+                              const nextModes = prev.workModes?.filter((item) => item !== mode) || [];
+                              return {
+                                ...prev,
+                                workModes: nextModes,
+                                workMode: nextModes.length === 1 ? nextModes[0] : nextModes.length === 0 ? "all" : nextModes[0],
+                              };
+                            })
                           }
-                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5"
+                          className="hover:text-brand-primary p-0.5 rounded-full ml-0.5 leading-none"
                           aria-label={`Remove filter ${mode}`}
                         >
                           ×
@@ -1146,17 +1379,18 @@ export const App: React.FC = () => {
                     {filters.selectedSkills?.map((skill) => (
                       <span
                         key={skill}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-elevated text-brand-primary font-mono border border-brand-primary/30"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-brand-surface text-brand-primary font-mono border border-brand-primary/30"
                       >
                         <span>{skill}</span>
                         <button
+                          type="button"
                           onClick={() =>
                             setFilters((prev) => ({
                               ...prev,
                               selectedSkills: prev.selectedSkills?.filter((item) => item !== skill) || [],
                             }))
                           }
-                          className="hover:text-red-400 p-0.5 rounded-full ml-0.5"
+                          className="hover:text-brand-hover p-0.5 rounded-full ml-0.5 leading-none"
                           aria-label={`Remove filter ${skill}`}
                         >
                           ×
@@ -1164,6 +1398,7 @@ export const App: React.FC = () => {
                       </span>
                     ))}
                     <button
+                      type="button"
                       onClick={resetFilters}
                       className="text-xs text-brand-primary hover:text-brand-hover font-medium underline underline-offset-2 ml-1"
                     >
@@ -1173,12 +1408,18 @@ export const App: React.FC = () => {
                 )}
 
                 {loading ? (
-                  <div className={`grid grid-cols-1 ${density === "compact" ? "md:grid-cols-2 lg:grid-cols-3 gap-3" : "md:grid-cols-2 gap-4"}`}>
+                  <div
+                    className={
+                      viewMode === "list"
+                        ? `flex flex-col ${density === "compact" ? "gap-2.5" : "gap-3.5"}`
+                        : `grid grid-cols-1 md:grid-cols-2 ${density === "compact" ? "gap-3" : "gap-4"}`
+                    }
+                  >
                     {[...Array(6)].map((_, i) => (
-                      <div key={i} className="bg-brand-surface p-5 rounded-2xl border border-brand-border animate-pulse flex flex-col justify-between h-52">
+                      <div key={i} className={`bg-brand-surface p-5 rounded-[14px] border border-brand-border animate-pulse flex flex-col justify-between ${viewMode === "list" ? "h-36" : "h-52"}`}>
                         <div className="space-y-3">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-brand-elevated" />
+                            <div className="w-8 h-8 rounded-lg bg-brand-elevated" />
                             <div className="space-y-1.5 flex-1">
                               <div className="h-3.5 bg-brand-elevated rounded w-1/3" />
                               <div className="h-2.5 bg-brand-elevated rounded w-1/4" />
@@ -1190,32 +1431,35 @@ export const App: React.FC = () => {
                             <div className="h-5 bg-brand-elevated rounded-md w-20" />
                           </div>
                         </div>
-                        <div className="pt-3 border-t border-brand-border flex justify-between items-center">
-                          <div className="h-3 bg-brand-elevated rounded w-16" />
-                          <div className="h-7 bg-brand-elevated rounded-xl w-24" />
-                        </div>
                       </div>
                     ))}
                   </div>
                 ) : filteredJobs.length === 0 ? (
-                  <div className="bg-brand-surface rounded-2xl border border-brand-border p-12 text-center shadow-sm">
+                  <div className="bg-brand-surface rounded-[14px] border border-brand-border p-12 text-center shadow-sm">
                     <div className="w-12 h-12 rounded-xl bg-brand-elevated mx-auto flex items-center justify-center text-brand-muted mb-3">
                       <Filter className="w-5 h-5 text-brand-primary" />
                     </div>
-                    <h3 className="text-base font-semibold text-brand-text">No matching positions found</h3>
+                    <h3 className="font-serif text-lg font-semibold text-brand-text">No matching positions found</h3>
                     <p className="text-xs text-brand-secondary mt-1.5 max-w-sm mx-auto leading-relaxed">
                       Try clearing some filters or searching for broader skills like Python, Go, React, or Kubernetes.
                     </p>
                     <button
+                      type="button"
                       onClick={resetFilters}
-                      className="mt-4 px-4 py-2 bg-brand-primary hover:bg-brand-hover text-white rounded-[12px] text-xs font-bold btn-tactile shadow-sm"
+                      className="mt-4 px-4 py-2 bg-brand-primary hover:bg-brand-hover text-white rounded-[10px] text-xs font-semibold btn-tactile shadow-sm"
                     >
                       Reset all filters
                     </button>
                   </div>
                 ) : (
                   <>
-                    <div className={`grid grid-cols-1 ${density === "compact" ? "md:grid-cols-2 lg:grid-cols-3 gap-3" : "md:grid-cols-2 gap-4"}`}>
+                    <div
+                      className={
+                        viewMode === "list"
+                          ? `flex flex-col ${density === "compact" ? "gap-2.5" : "gap-3.5"}`
+                          : `grid grid-cols-1 md:grid-cols-2 ${density === "compact" ? "gap-3" : "gap-4"}`
+                      }
+                    >
                       {paginatedJobs.map((job, idx) => (
                         <JobCard
                           key={job.id}
@@ -1226,6 +1470,7 @@ export const App: React.FC = () => {
                           searchQuery={filters.searchQuery}
                           selectedSkills={filters.selectedSkills}
                           selectedRole={filters.roleCategory}
+                          viewMode={viewMode}
                           density={density}
                           index={idx}
                         />

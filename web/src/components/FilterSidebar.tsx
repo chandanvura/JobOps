@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { FilterState } from "../types/job";
-import { Zap, Clock, Briefcase, MapPin, Laptop, Cpu, RotateCcw, X } from "lucide-react";
+import { Clock, Briefcase, MapPin, Laptop, Cpu, RotateCcw, X, ChevronDown, ChevronRight } from "lucide-react";
 
 interface FilterSidebarProps {
   filters: FilterState;
@@ -57,6 +57,8 @@ const TOP_SKILLS = [
   "Python", "React", "Go", "Java", "TypeScript", "AWS", "Docker", "Kubernetes", "Node.js", "SQL", "Kafka", "PyTorch"
 ];
 
+type GroupKey = "discipline" | "experience" | "locations" | "workMode" | "skills";
+
 export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   filters,
   setFilters,
@@ -66,6 +68,18 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   isMobileOpen = false,
   onCloseMobile,
 }) => {
+  const [openGroups, setOpenGroups] = useState<Record<GroupKey, boolean>>({
+    discipline: true,
+    experience: true,
+    locations: true,
+    workMode: true,
+    skills: true,
+  });
+
+  const toggleGroup = (key: GroupKey) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   // Lock background body scrolling when mobile filter drawer is open
   React.useEffect(() => {
     if (!isMobileOpen) return;
@@ -181,24 +195,69 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
     });
   };
 
+  const activeRoleCount = filters.roles?.length || (filters.roleCategory && filters.roleCategory !== "all" ? 1 : 0);
+  const activeExpCount = filters.experienceLevels?.length || (filters.experienceLevel && filters.experienceLevel !== "All" ? 1 : 0);
+  const activeCityCount = filters.cities?.length || (filters.city && filters.city !== "All" ? 1 : 0);
+  const activeModeCount = filters.workModes?.length || (filters.workMode && filters.workMode !== "all" ? 1 : 0);
+  const activeSkillCount = filters.selectedSkills?.length || 0;
+  const hasAnyFilter = Boolean(
+    activeRoleCount || activeExpCount || activeCityCount || activeModeCount || activeSkillCount || filters.freshOnly || filters.searchQuery
+  );
+
+  const renderGroupHeader = (
+    key: GroupKey,
+    title: string,
+    icon: React.ReactNode,
+    selectedCount: number
+  ) => {
+    const isOpen = openGroups[key];
+    return (
+      <button
+        type="button"
+        onClick={() => toggleGroup(key)}
+        aria-expanded={isOpen}
+        className="w-full flex items-center justify-between py-1.5 text-left group"
+      >
+        <span className="text-xs font-semibold text-brand-secondary group-hover:text-brand-text uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+          {icon}
+          <span>{title}</span>
+          {selectedCount > 0 && (
+            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-brand-primary text-white tabular-nums">
+              {selectedCount}
+            </span>
+          )}
+        </span>
+        {isOpen ? (
+          <ChevronDown className="w-3.5 h-3.5 text-brand-muted group-hover:text-brand-text transition-colors" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5 text-brand-muted group-hover:text-brand-text transition-colors" />
+        )}
+      </button>
+    );
+  };
+
   const filterContent = (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Header & Reset */}
       <div className="flex items-center justify-between pb-3 border-b border-brand-border">
-        <h2 className="font-semibold text-xs uppercase tracking-wider text-brand-text flex items-center gap-2">
-          <span>Filters</span>
+        <h2 className="font-serif font-semibold text-base text-brand-text">
+          Filters
         </h2>
         <div className="flex items-center gap-2">
-          <button
-            onClick={onReset}
-            className="text-xs text-brand-primary hover:text-brand-hover font-medium flex items-center gap-1 active:scale-[0.98] transition-colors px-2 py-1 rounded-md hover:bg-brand-elevated"
-            title="Reset all filters to defaults"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Reset all</span>
-          </button>
+          {hasAnyFilter && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="text-xs text-brand-primary hover:text-brand-hover font-medium flex items-center gap-1 active:scale-[0.98] transition-colors px-2 py-1 rounded-md hover:bg-brand-elevated"
+              title="Reset all filters to defaults"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset all</span>
+            </button>
+          )}
           {onCloseMobile && (
             <button
+              type="button"
               onClick={onCloseMobile}
               className="lg:hidden p-1 rounded-lg text-brand-muted hover:text-brand-text hover:bg-brand-elevated active:scale-[0.98]"
               aria-label="Close filters"
@@ -209,19 +268,23 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         </div>
       </div>
 
-      {/* Freshness Gate Toggle (Strict 24h) */}
-      <div className="bg-brand-elevated border border-brand-border rounded-xl p-3.5 transition-colors">
-        <label className="flex items-center justify-between cursor-pointer select-none">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-brand-primary flex items-center justify-center text-white flex-shrink-0 shadow-sm">
-              <Zap className="w-4 h-4 fill-white text-white" />
+      {/* Last 24 hours filter */}
+      <div className="bg-brand-elevated border border-brand-border rounded-xl p-3 transition-colors">
+        <label className="flex items-center justify-between cursor-pointer select-none gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors ${
+              filters.freshOnly
+                ? "bg-brand-primary text-white shadow-sm"
+                : "bg-brand-surface border border-brand-border text-brand-secondary"
+            }`}>
+              <Clock className="w-3.5 h-3.5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-xs font-semibold text-brand-text block">
                 Last 24 hours only
               </span>
-              <span className="text-[11px] text-brand-primary font-mono">
-                Posted in the last 24 hours
+              <span className="text-[11px] text-brand-secondary font-mono">
+                Posted within 24h
               </span>
             </div>
           </div>
@@ -229,169 +292,199 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             type="checkbox"
             checked={filters.freshOnly}
             onChange={(e) => setFilters((prev) => ({ ...prev, freshOnly: e.target.checked }))}
-            className="w-4 h-4 accent-brand-primary rounded cursor-pointer"
+            className="w-4 h-4 accent-brand-primary rounded cursor-pointer flex-shrink-0"
           />
         </label>
       </div>
 
-      {/* Role Family (Engineering Disciplines) */}
-      <div>
-        <label className="text-xs font-semibold text-brand-secondary uppercase tracking-wider block mb-2 flex items-center gap-1.5">
-          <Briefcase className="w-3.5 h-3.5 text-brand-muted" />
-          <span>Discipline</span>
-        </label>
-        <div className="space-y-1 max-h-56 overflow-y-auto pr-1">
-          {ROLES.map((role) => {
-            const count = role.id === "all" ? undefined : roleCounts[role.id];
-            const isSelected =
-              role.id === "all"
-                ? !filters.roles || filters.roles.length === 0 || (filters.roles.length === 1 && filters.roles[0] === "all")
-                : (filters.roles && filters.roles.includes(role.id)) || filters.roleCategory === role.id;
-            return (
-              <button
-                key={role.id}
-                onClick={() => toggleRole(role.id)}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between active:scale-[0.98] transition-colors ${
-                  isSelected
-                    ? "bg-brand-elevated text-brand-primary font-semibold border border-brand-primary/40 shadow-sm"
-                    : "text-brand-secondary hover:bg-brand-elevated hover:text-brand-text font-normal"
-                }`}
-              >
-                <span className="truncate">{role.label}</span>
-                {count !== undefined && count > 0 && (
-                  <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full tabular-nums ${
-                      isSelected
-                        ? "bg-brand-primary text-white font-semibold"
-                        : "bg-brand-elevated text-brand-muted border border-brand-border"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Experience Level */}
-      <div>
-        <label className="text-xs font-semibold text-brand-secondary uppercase tracking-wider block mb-2 flex items-center gap-1.5">
-          <Clock className="w-3.5 h-3.5 text-brand-muted" />
-          <span>Experience level</span>
-        </label>
-        <div className="flex flex-wrap gap-1.5">
-          {EXPERIENCE_LEVELS.map((level) => {
-            const isSelected =
-              level === "All"
-                ? !filters.experienceLevels || filters.experienceLevels.length === 0 || (filters.experienceLevels.length === 1 && filters.experienceLevels[0] === "All")
-                : (filters.experienceLevels && filters.experienceLevels.includes(level)) || filters.experienceLevel === level;
-            return (
-              <button
-                key={level}
-                onClick={() => toggleExperience(level)}
-                className={`px-2.5 py-1 text-xs rounded-full border btn-tactile ${
-                  isSelected
-                    ? "bg-brand-primary text-white border-brand-primary font-semibold shadow-sm"
-                    : "bg-brand-surface text-brand-secondary border-brand-border hover:border-brand-primary/50 hover:text-brand-text"
-                }`}
-              >
-                {level}
-              </button>
-            );
-          })}
-        </div>
+      {/* Role Family (Engineering Disciplines) — no nested scrollbar */}
+      <div className="pt-1 border-t border-brand-borderSubtle">
+        {renderGroupHeader(
+          "discipline",
+          "Discipline",
+          <Briefcase className="w-3.5 h-3.5 text-brand-muted" />,
+          activeRoleCount
+        )}
+        {openGroups.discipline && (
+          <div className="space-y-1 mt-2">
+            {ROLES.map((role) => {
+              const count = role.id === "all" ? undefined : roleCounts[role.id];
+              const isSelected =
+                role.id === "all"
+                  ? !filters.roles || filters.roles.length === 0 || (filters.roles.length === 1 && filters.roles[0] === "all")
+                  : (filters.roles && filters.roles.includes(role.id)) || filters.roleCategory === role.id;
+              return (
+                <button
+                  key={role.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => toggleRole(role.id)}
+                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 active:scale-[0.98] transition-colors ${
+                    isSelected
+                      ? "bg-brand-accentSoft text-brand-primary font-semibold border border-brand-primary/30"
+                      : "text-brand-secondary hover:bg-brand-elevated hover:text-brand-text font-normal border border-transparent"
+                  }`}
+                >
+                  <span className="leading-snug">{role.label}</span>
+                  {count !== undefined && count > 0 && (
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full tabular-nums flex-shrink-0 ${
+                        isSelected
+                          ? "bg-brand-primary text-white font-semibold"
+                          : "bg-brand-elevated text-brand-muted border border-brand-border"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Indian Tech Hubs */}
-      <div>
-        <label className="text-xs font-semibold text-brand-secondary uppercase tracking-wider block mb-2 flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-brand-muted" />
-          <span>Locations & hubs</span>
-        </label>
-        <div className="flex flex-wrap gap-1.5">
-          {TECH_HUBS.map((city) => {
-            const isSelected =
-              city === "All"
-                ? !filters.cities || filters.cities.length === 0 || (filters.cities.length === 1 && filters.cities[0] === "All")
-                : (filters.cities && filters.cities.includes(city)) || filters.city === city;
-            const count = city === "All" ? undefined : cityCounts[city];
-            return (
-              <button
-                key={city}
-                onClick={() => toggleCity(city)}
-                className={`px-2.5 py-1 text-xs rounded-full border btn-tactile flex items-center gap-1.5 ${
-                  isSelected
-                    ? "bg-brand-primary border-brand-primary text-white font-semibold shadow-sm"
-                    : "bg-brand-surface border-brand-border text-brand-secondary hover:text-brand-text hover:border-brand-primary/50"
-                }`}
-              >
-                <span>{city}</span>
-                {count !== undefined && count > 0 && (
-                  <span className={`text-[10px] font-mono tabular-nums ${isSelected ? "text-white/80" : "text-brand-muted"}`}>
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      <div className="pt-2 border-t border-brand-borderSubtle">
+        {renderGroupHeader(
+          "locations",
+          "Locations & hubs",
+          <MapPin className="w-3.5 h-3.5 text-brand-muted" />,
+          activeCityCount
+        )}
+        {openGroups.locations && (
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {TECH_HUBS.map((city) => {
+              const isSelected =
+                city === "All"
+                  ? !filters.cities || filters.cities.length === 0 || (filters.cities.length === 1 && filters.cities[0] === "All")
+                  : (filters.cities && filters.cities.includes(city)) || filters.city === city;
+              const count = city === "All" ? undefined : cityCounts[city];
+              return (
+                <button
+                  key={city}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => toggleCity(city)}
+                  className={`px-2.5 py-1 text-xs rounded-full border btn-tactile flex items-center gap-1.5 ${
+                    isSelected
+                      ? "bg-brand-primary border-brand-primary text-white font-semibold shadow-sm"
+                      : "bg-brand-surface border-brand-border text-brand-secondary hover:text-brand-text hover:border-brand-primary/50"
+                  }`}
+                >
+                  <span>{city}</span>
+                  {count !== undefined && count > 0 && (
+                    <span className={`text-[10px] font-mono tabular-nums ${isSelected ? "text-white/85" : "text-brand-muted"}`}>
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Experience Level */}
+      <div className="pt-2 border-t border-brand-borderSubtle">
+        {renderGroupHeader(
+          "experience",
+          "Experience level",
+          <Clock className="w-3.5 h-3.5 text-brand-muted" />,
+          activeExpCount
+        )}
+        {openGroups.experience && (
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {EXPERIENCE_LEVELS.map((level) => {
+              const isSelected =
+                level === "All"
+                  ? !filters.experienceLevels || filters.experienceLevels.length === 0 || (filters.experienceLevels.length === 1 && filters.experienceLevels[0] === "All")
+                  : (filters.experienceLevels && filters.experienceLevels.includes(level)) || filters.experienceLevel === level;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => toggleExperience(level)}
+                  className={`px-2.5 py-1 text-xs rounded-full border btn-tactile ${
+                    isSelected
+                      ? "bg-brand-primary text-white border-brand-primary font-semibold shadow-sm"
+                      : "bg-brand-surface text-brand-secondary border-brand-border hover:border-brand-primary/50 hover:text-brand-text"
+                  }`}
+                >
+                  {level}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Work Mode */}
-      <div>
-        <label className="text-xs font-semibold text-brand-secondary uppercase tracking-wider block mb-2 flex items-center gap-1.5">
-          <Laptop className="w-3.5 h-3.5 text-brand-muted" />
-          <span>Work mode</span>
-        </label>
-        <div className="flex flex-wrap gap-1.5">
-          {WORK_MODES.map((mode) => {
-            const isSelected =
-              mode.id === "all"
-                ? !filters.workModes || filters.workModes.length === 0 || (filters.workModes.length === 1 && filters.workModes[0] === "all")
-                : (filters.workModes && filters.workModes.includes(mode.id)) || filters.workMode === mode.id;
-            return (
-              <button
-                key={mode.id}
-                onClick={() => toggleWorkMode(mode.id)}
-                className={`px-2.5 py-1 text-xs rounded-full border btn-tactile ${
-                  isSelected
-                    ? "bg-brand-primary text-white border-brand-primary font-semibold shadow-sm"
-                    : "bg-brand-surface text-brand-secondary border-brand-border hover:text-brand-text hover:border-brand-primary/50"
-                }`}
-              >
-                {mode.label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="pt-2 border-t border-brand-borderSubtle">
+        {renderGroupHeader(
+          "workMode",
+          "Work mode",
+          <Laptop className="w-3.5 h-3.5 text-brand-muted" />,
+          activeModeCount
+        )}
+        {openGroups.workMode && (
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {WORK_MODES.map((mode) => {
+              const isSelected =
+                mode.id === "all"
+                  ? !filters.workModes || filters.workModes.length === 0 || (filters.workModes.length === 1 && filters.workModes[0] === "all")
+                  : (filters.workModes && filters.workModes.includes(mode.id)) || filters.workMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => toggleWorkMode(mode.id)}
+                  className={`px-2.5 py-1 text-xs rounded-full border btn-tactile ${
+                    isSelected
+                      ? "bg-brand-primary text-white border-brand-primary font-semibold shadow-sm"
+                      : "bg-brand-surface text-brand-secondary border-brand-border hover:text-brand-text hover:border-brand-primary/50"
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Core Tech Stack */}
-      <div>
-        <label className="text-xs font-semibold text-brand-secondary uppercase tracking-wider block mb-2 flex items-center gap-1.5">
-          <Cpu className="w-3.5 h-3.5 text-brand-muted" />
-          <span>Core tech stack</span>
-        </label>
-        <div className="flex flex-wrap gap-1.5">
-          {TOP_SKILLS.map((skill) => {
-            const isSelected = filters.selectedSkills.includes(skill);
-            return (
-              <button
-                key={skill}
-                onClick={() => toggleSkill(skill)}
-                className={`px-2 py-0.5 text-[11px] font-mono rounded border active:scale-[0.98] transition-all ${
-                  isSelected
-                    ? "bg-brand-primary text-white border-brand-primary font-semibold shadow-sm"
-                    : "bg-brand-surface text-brand-secondary border-brand-border hover:bg-brand-elevated hover:text-brand-text hover:border-brand-primary/50"
-                }`}
-              >
-                {skill}
-              </button>
-            );
-          })}
-        </div>
+      <div className="pt-2 border-t border-brand-borderSubtle">
+        {renderGroupHeader(
+          "skills",
+          "Core tech stack",
+          <Cpu className="w-3.5 h-3.5 text-brand-muted" />,
+          activeSkillCount
+        )}
+        {openGroups.skills && (
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {TOP_SKILLS.map((skill) => {
+              const isSelected = filters.selectedSkills.includes(skill);
+              return (
+                <button
+                  key={skill}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => toggleSkill(skill)}
+                  className={`px-2 py-0.5 text-[11px] font-mono rounded border active:scale-[0.98] transition-all ${
+                    isSelected
+                      ? "bg-brand-primary text-white border-brand-primary font-semibold shadow-sm"
+                      : "bg-brand-surface text-brand-secondary border-brand-border hover:bg-brand-elevated hover:text-brand-text hover:border-brand-primary/50"
+                  }`}
+                >
+                  {skill}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -423,6 +516,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             {filterContent}
             <div className="mt-6 pt-4 border-t border-brand-border">
               <button
+                type="button"
                 onClick={onCloseMobile}
                 className="w-full py-2.5 rounded-xl bg-brand-primary hover:bg-brand-hover text-white font-semibold text-xs active:scale-[0.98] transition-colors shadow-sm"
               >

@@ -20,13 +20,6 @@
   --color-brand-danger: var(--danger-color);
   --color-brand-info: var(--info-color);
 
-  --color-obsidian-950: #09090D;
-  --color-obsidian-900: #121217;
-  --color-obsidian-850: #16161D;
-  --color-obsidian-800: #1A1A22;
-  --color-obsidian-700: #22222C;
-  --color-obsidian-600: #2C2C38;
-
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Newsreader", Georgia, Cambria, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -45,47 +38,31 @@
     /* Warm Editorial — Light Canvas */
     --bg-main: #F5F3EE;
     --surface-primary: #FFFFFF;
-    --surface-secondary: #EDEAE2;
+    --surface-secondary: #EFEEE8;
     --surface-elevated: #FAF8F4;
-    --surface-tonal: rgba(180, 83, 54, 0.08);
     --text-primary: #22231F;
     --text-secondary: #686962;
-    --text-muted: #8A8A82;
+    --text-muted: #6F7069;
     --border-color: #E6E2D8;
     --border-subtle: #EFECE4;
     --action-primary: #B45336;
     --action-hover: #9C442B;
-    --accent-color: #B45336;
+    --accent-color: #AD4F33;
     --accent-soft: rgba(180, 83, 54, 0.10);
     --success-color: #2A6F4E;
     --warning-color: #B4690E;
     --danger-color: #B8332A;
     --info-color: #3B6E8C;
-    --radar-glow: rgba(180, 83, 54, 0.12);
     --card-shadow: 0 1px 2px rgba(34, 35, 31, 0.04);
     --card-shadow-hover: 0 6px 18px -4px rgba(34, 35, 31, 0.08);
 
-    /* Apple Precision Motion Curve & Duration */
+    /* Motion Curve & Duration */
     --motion-curve: cubic-bezier(0.22, 1, 0.36, 1);
-    --motion-duration: 260ms;
-    --spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
-    --spring-spatial: cubic-bezier(0.22, 1, 0.36, 1);
-    --m3-emphasized-decel: cubic-bezier(0.05, 0.7, 0.1, 1.0);
+    --motion-duration: 240ms;
 
     /* Standard Scrollbar Properties */
     scrollbar-color: var(--border-color) var(--bg-main);
     scrollbar-width: thin;
-  }
-
-  @supports (transition-timing-function: linear(0, 1)) {
-    :root {
-      /* Liquid damped spring curve */
-      --spring-spatial: linear(
-        0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%,
-        1.017, 1.077, 1.102 24.3%, 1.107, 1.099, 1.053 33.4%, 1.012 38%,
-        0.994, 0.988 45%, 0.99, 1 56%, 1.001, 1
-      );
-    }
   }
 
   :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -99,12 +76,11 @@
     /* Warm Editorial — Dark Canvas */
     --bg-main: #141615;
     --surface-primary: #1D201E;
-    --surface-secondary: #252926;
-    --surface-elevated: #222624;
-    --surface-tonal: rgba(229, 139, 109, 0.12);
+    --surface-secondary: #232724;
+    --surface-elevated: #272B27;
     --text-primary: #E8E9E3;
     --text-secondary: #A5AAA2;
-    --text-muted: #767C74;
+    --text-muted: #8B9088;
     --border-color: #333B33;
     --border-subtle: #282E28;
     --action-primary: #E58B6D;
@@ -115,7 +91,6 @@
     --warning-color: #E09F3E;
     --danger-color: #E06C65;
     --info-color: #6CA0BD;
-    --radar-glow: rgba(229, 139, 109, 0.14);
     --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
     --card-shadow-hover: 0 10px 24px -6px rgba(0, 0, 0, 0.55);
   }
@@ -131,7 +106,7 @@
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: var(--font-sans);
     background-color: var(--bg-main);
     color: var(--text-primary);
     min-height: 100dvh;
@@ -146,46 +121,6 @@
 
   p, span, label {
     text-wrap: pretty;
-  }
-}
-
-/* Apple Silk Ambient Shader Effect */
-@keyframes silk-drift {
-  0%, 100% {
-    transform: translateX(-50%) translateY(0) scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: translateX(-48%) translateY(8px) scale(1.03);
-    opacity: 1;
-  }
-}
-
-.apple-silk-shader {
-  position: absolute;
-  top: -60px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 1280px;
-  height: 460px;
-  background:
-    radial-gradient(ellipse 60% 50% at 35% 10%, rgba(0, 113, 227, 0.10), transparent 70%),
-    radial-gradient(ellipse 50% 45% at 70% 5%, rgba(120, 175, 255, 0.12), transparent 72%);
-  filter: blur(24px);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.dark .apple-silk-shader {
-  background:
-    radial-gradient(ellipse 60% 50% at 35% 10%, rgba(10, 132, 255, 0.16), transparent 70%),
-    radial-gradient(ellipse 50% 45% at 70% 5%, rgba(94, 92, 230, 0.10), transparent 72%);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .apple-silk-shader {
-    animation: silk-drift 14s var(--motion-curve) infinite;
   }
 }
 
@@ -205,7 +140,7 @@
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, var(--action-primary), #5AC8FA);
+  background: var(--action-primary);
   transform-origin: left center;
   transform: scaleX(0);
   z-index: 60;
@@ -221,39 +156,7 @@
   }
 }
 
-/* Radar pulse animation for the live status beacon */
-@keyframes radar-ping {
-  0% {
-    transform: scale(0.95);
-    opacity: 0.85;
-  }
-  70% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-.radar-beacon {
-  position: relative;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .radar-beacon::before {
-    content: "";
-    position: absolute;
-    inset: -2px;
-    border-radius: 9999px;
-    background: var(--success-color);
-    animation: radar-ping 2.5s cubic-bezier(0, 0, 0.2, 1) infinite;
-    z-index: 0;
-  }
-}
-
-/* Apple Precision Card Physics (260ms cubic-bezier(0.22, 1, 0.36, 1) + Spring Lift) */
+/* Card Interaction & Hover Lift */
 .job-card-interactive {
   box-shadow: var(--card-shadow);
   transition:
@@ -300,7 +203,7 @@
   }
 }
 
-/* Apple Precision Tactile Button Physics (12px controls, 260ms liquid curve) */
+/* Tactile Button Transitions */
 .btn-tactile {
   transition:
     transform var(--motion-duration) var(--motion-curve),
@@ -369,7 +272,7 @@ dialog[open]:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(9, 9, 13, 0);
+  background-color: rgba(20, 22, 21, 0);
   backdrop-filter: blur(0px);
   transition:
     background-color var(--motion-duration) ease-out,
@@ -380,13 +283,13 @@ dialog::backdrop {
 }
 
 dialog[open]::backdrop {
-  background-color: rgba(9, 9, 13, 0.56);
+  background-color: rgba(20, 22, 21, 0.56);
   backdrop-filter: blur(12px);
 }
 
 @starting-style {
   dialog[open]::backdrop {
-    background-color: rgba(9, 9, 13, 0);
+    background-color: rgba(20, 22, 21, 0);
     backdrop-filter: blur(0px);
   }
 }
