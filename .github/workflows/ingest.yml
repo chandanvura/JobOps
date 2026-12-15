@@ -124,7 +124,7 @@ jobs:
           else
             python -m engine.cli finalize-shards --shards-dir shards --expected-shards 4 --output web/public/jobs.json
           fi
-          python -m engine.cli reap --sample 120 --concurrency 15
+          python -m engine.cli reap --sample 120 --concurrency 15 || echo "::warning::reap failed, continuing with exported catalog"
 
       - name: Commit and Push Updated Catalog
         if: github.ref == 'refs/heads/main'
