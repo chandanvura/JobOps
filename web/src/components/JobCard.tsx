@@ -41,7 +41,7 @@ export const JobCard: React.FC<JobCardProps> = ({
   // Deterministic clean monogram with crisp Apple Precision neutral & accent tones
   const getCompanyColor = (name: string) => {
     const tints = [
-      "bg-[#0071E3]/10 dark:bg-[#0A84FF]/15 text-[#0071E3] dark:text-[#409CFF] border-[#0071E3]/20 dark:border-[#0A84FF]/25",
+      "bg-brand-accentSoft text-brand-primary border-brand-primary/25",
       "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20",
       "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20",
       "bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/20",
@@ -231,7 +231,7 @@ export const JobCard: React.FC<JobCardProps> = ({
             href={safeApplyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] bg-brand-primary hover:bg-brand-hover text-white font-semibold text-xs shadow-sm shadow-[#0071E3]/20 btn-tactile"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-brand-primary hover:bg-brand-hover text-white font-semibold text-xs shadow-sm btn-tactile"
           >
             <span>Apply</span>
             <ExternalLink className="w-3.5 h-3.5" />

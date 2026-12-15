@@ -221,7 +221,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 Last 24 hours only
               </span>
               <span className="text-[11px] text-brand-primary font-mono">
-                Strict 24h freshness
+                Posted in the last 24 hours
               </span>
             </div>
           </div>

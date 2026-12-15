@@ -865,8 +865,7 @@ export const App: React.FC = () => {
       {/* Scroll-Driven Reading Progress Hairline */}
       <div className="scroll-progress-bar" aria-hidden="true" />
 
-      {/* Apple Silk Ambient Shader Effect */}
-      <div className="apple-silk-shader" aria-hidden="true" />
+
 
       {/* Accessible Skip-to-Content Link for Keyboard Users */}
       <a
@@ -924,7 +923,7 @@ export const App: React.FC = () => {
             <div className="mb-5 sm:mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-brand-borderSubtle">
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-brand-text leading-tight">
-                  Direct ATS engineering radar
+                  Engineering jobs
                 </h1>
                 <p className="text-xs sm:text-sm text-brand-secondary mt-1 max-w-2xl">
                   Verified engineering roles synced directly from {companies.length} employer career portals. Zero third-party recruiter spam.
@@ -1274,7 +1273,7 @@ export const App: React.FC = () => {
             </span>
             <span className="text-brand-muted">•</span>
             <span className="text-brand-secondary">
-              Direct ATS engineering radar
+              Engineering jobs
             </span>
           </div>
 

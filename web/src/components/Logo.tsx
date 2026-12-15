@@ -33,13 +33,13 @@ export const Logo: React.FC<LogoProps> = ({
     >
       {/* Precision Geometric SVG Brand Mark (12px control corner) */}
       <div
-        className={`${iconSizes[size]} rounded-[12px] bg-[#1D1D1F] dark:bg-obsidian-800 flex items-center justify-center text-[#0A84FF] shadow-sm shadow-[#0071E3]/15 group-hover:scale-105 transition-transform duration-[260ms] ease-base flex-shrink-0 border border-[#0071E3]/30`}
+        className={`${iconSizes[size]} rounded-[8px] bg-[#22231F] dark:bg-brand-secondarySurface flex items-center justify-center text-brand-primary shadow-sm group-hover:scale-105 transition-transform duration-200 ease-base flex-shrink-0 border border-brand-border`}
       >
         <svg
           viewBox="0 0 24 24"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="w-5 h-5 text-[#0A84FF]"
+          className="w-5 h-5 text-brand-primary"
         >
           <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.8" strokeOpacity="0.9" />
           <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.6" strokeDasharray="2 2" />
