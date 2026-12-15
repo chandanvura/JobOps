@@ -27,11 +27,11 @@
   --color-obsidian-700: #22222C;
   --color-obsidian-600: #2C2C38;
 
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --radius-outer: 20px;
-  --radius-control: 12px;
+  --radius-outer: 14px;
+  --radius-control: 8px;
 
   --ease-base: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -41,28 +41,28 @@
     color-scheme: light dark;
     accent-color: var(--action-primary);
 
-    /* Apple Precision — Light Canvas */
-    --bg-main: #F5F5F7;
+    /* Warm Editorial — Light Canvas */
+    --bg-main: #F5F3EE;
     --surface-primary: #FFFFFF;
-    --surface-secondary: #ECECEE;
-    --surface-elevated: #F5F5F7;
-    --surface-tonal: rgba(0, 113, 227, 0.08);
-    --text-primary: #1D1D1F;
-    --text-secondary: #515154;
-    --text-muted: #86868B;
-    --border-color: rgba(0, 0, 0, 0.09);
-    --border-subtle: rgba(0, 0, 0, 0.05);
-    --action-primary: #0071E3;
-    --action-hover: #0077ED;
-    --accent-color: #0071E3;
-    --accent-soft: rgba(0, 113, 227, 0.10);
-    --success-color: #1E8E3E;
-    --warning-color: #D97706;
-    --danger-color: #D93025;
-    --info-color: #0071E3;
-    --radar-glow: rgba(0, 113, 227, 0.16);
-    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 12px rgba(0, 0, 0, 0.03);
-    --card-shadow-hover: 0 12px 28px -6px rgba(0, 113, 227, 0.14), 0 6px 14px -4px rgba(0, 0, 0, 0.06);
+    --surface-secondary: #EDEAE2;
+    --surface-elevated: #FAF8F4;
+    --surface-tonal: rgba(180, 83, 54, 0.08);
+    --text-primary: #22231F;
+    --text-secondary: #686962;
+    --text-muted: #8A8A82;
+    --border-color: #E6E2D8;
+    --border-subtle: #EFECE4;
+    --action-primary: #B45336;
+    --action-hover: #9C442B;
+    --accent-color: #B45336;
+    --accent-soft: rgba(180, 83, 54, 0.10);
+    --success-color: #2A6F4E;
+    --warning-color: #B4690E;
+    --danger-color: #B8332A;
+    --info-color: #3B6E8C;
+    --radar-glow: rgba(180, 83, 54, 0.12);
+    --card-shadow: 0 1px 2px rgba(34, 35, 31, 0.04);
+    --card-shadow-hover: 0 6px 18px -4px rgba(34, 35, 31, 0.08);
 
     /* Apple Precision Motion Curve & Duration */
     --motion-curve: cubic-bezier(0.22, 1, 0.36, 1);
@@ -95,28 +95,28 @@
   }
 
   .dark {
-    /* Apple Precision — Dark Canvas */
-    --bg-main: #09090D;
-    --surface-primary: #121217;
-    --surface-secondary: #1A1A22;
-    --surface-elevated: #1E1E26;
-    --surface-tonal: rgba(10, 132, 255, 0.12);
-    --text-primary: #F5F5F7;
-    --text-secondary: #A1A1A6;
-    --text-muted: #6E6E73;
-    --border-color: rgba(255, 255, 255, 0.10);
-    --border-subtle: rgba(255, 255, 255, 0.06);
-    --action-primary: #0A84FF;
-    --action-hover: #409CFF;
-    --accent-color: #0A84FF;
-    --accent-soft: rgba(10, 132, 255, 0.14);
-    --success-color: #30D158;
-    --warning-color: #FF9F0A;
-    --danger-color: #FF453A;
-    --info-color: #0A84FF;
-    --radar-glow: rgba(10, 132, 255, 0.24);
-    --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    --card-shadow-hover: 0 20px 40px -12px rgba(0, 0, 0, 0.85), 0 0 28px 0 rgba(10, 132, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    /* Warm Editorial — Dark Canvas */
+    --bg-main: #141615;
+    --surface-primary: #1D201E;
+    --surface-secondary: #252926;
+    --surface-elevated: #222624;
+    --surface-tonal: rgba(229, 139, 109, 0.12);
+    --text-primary: #E8E9E3;
+    --text-secondary: #A5AAA2;
+    --text-muted: #767C74;
+    --border-color: #333B33;
+    --border-subtle: #282E28;
+    --action-primary: #E58B6D;
+    --action-hover: #EC9C81;
+    --accent-color: #E58B6D;
+    --accent-soft: rgba(229, 139, 109, 0.12);
+    --success-color: #4EA879;
+    --warning-color: #E09F3E;
+    --danger-color: #E06C65;
+    --info-color: #6CA0BD;
+    --radar-glow: rgba(229, 139, 109, 0.14);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --card-shadow-hover: 0 10px 24px -6px rgba(0, 0, 0, 0.55);
   }
 
   html {

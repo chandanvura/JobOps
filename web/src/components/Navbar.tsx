@@ -230,7 +230,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <Radar className="w-3.5 h-3.5" />
-            <span>Jobs radar</span>
+            <span>Jobs</span>
             <span
               className={`text-[11px] font-mono px-1.5 py-0.5 rounded-full tabular-nums font-bold ${
                 currentTab === "jobs"
