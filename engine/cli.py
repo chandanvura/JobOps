@@ -160,7 +160,7 @@ def main():
         db.refresh_freshness_and_prune()
         res = db.export_with_lkg_guard(output_path=Path(args.output), force=args.force)
         print(json.dumps({"shards_verified": len(shard_summaries), "merged_jobs": len(merged_models), "inserted": inserted, "export": res}, indent=2))
-        if not res.get("exported"):
+        if res.get("status") != "exported":
             sys.exit(1)
 
     elif args.command == "serve":
