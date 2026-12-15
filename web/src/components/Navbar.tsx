@@ -98,7 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Desktop Segmented Control with Spring Pill Indicator */}
           <nav
-            className="hidden md:flex relative items-center gap-1 bg-brand-elevated p-1 rounded-xl text-xs font-semibold border border-brand-border flex-shrink-0"
+            className="hidden lg:flex relative items-center gap-1 bg-brand-elevated p-1 rounded-xl text-xs font-semibold border border-brand-border flex-shrink-0"
             role="tablist"
             aria-label="Primary sections"
           >
@@ -213,7 +213,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Dedicated Mobile Navigation Segmented Control (Zero overlap, clean 44px touch targets) */}
-      <div className="md:hidden mt-2">
+      <div className="lg:hidden mt-2">
         <nav
           className="flex items-center bg-brand-surface/90 backdrop-blur-xl p-1 rounded-[20px] text-xs font-semibold border border-brand-border shadow-sm gap-1"
           role="tablist"
