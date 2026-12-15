@@ -96,7 +96,7 @@ export const JobCard: React.FC<JobCardProps> = ({
       href={safeApplyUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-brand-primary hover:bg-brand-hover text-white dark:text-[#10231C] font-semibold text-xs shadow-sm btn-tactile whitespace-nowrap"
+      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-brand-primary hover:bg-brand-hover text-white dark:text-[#211619] font-semibold text-xs shadow-sm btn-tactile whitespace-nowrap"
     >
       <span>Apply</span>
       <ExternalLink className="w-3.5 h-3.5" />
@@ -232,7 +232,7 @@ export const JobCard: React.FC<JobCardProps> = ({
   return (
     <article
       style={{ "--stagger-index": index } as React.CSSProperties}
-      className={`card-enter bg-brand-surface rounded-[14px] border border-brand-border hover:border-brand-primary/40 job-card-interactive flex flex-col justify-between group h-full relative ${
+      className={`card-enter bg-brand-surface rounded-[14px] border border-brand-border hover:border-brand-primary/40 job-card-interactive flex flex-col group relative ${
         isCompact ? "p-3.5 sm:p-4" : "p-4 sm:p-5"
       }`}
     >
@@ -331,7 +331,7 @@ export const JobCard: React.FC<JobCardProps> = ({
       </div>
 
       {/* Card Footer */}
-      <div className="pt-3 border-t border-brand-borderSubtle flex items-center justify-between gap-2 text-xs mt-auto">
+      <div className="pt-3 border-t border-brand-borderSubtle flex items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-brand-muted font-mono text-[11px] tabular-nums whitespace-nowrap">{timeDisplay}</span>
           <span className="text-brand-muted" aria-hidden="true">·</span>

@@ -492,7 +492,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   return (
     <>
       {/* Desktop Persistent Sidebar */}
-      <aside className="hidden lg:block w-72 flex-shrink-0 bg-brand-surface p-5 rounded-2xl border border-brand-border shadow-sm transition-colors duration-300">
+      <aside className="hidden lg:block w-64 flex-shrink-0 pr-6 border-r border-brand-borderSubtle">
         {filterContent}
       </aside>
 

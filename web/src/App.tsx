@@ -1063,7 +1063,7 @@ export const App: React.FC = () => {
                   Engineering jobs
                 </h1>
                 <p className="text-xs sm:text-sm text-brand-secondary mt-1 max-w-2xl">
-                  Find engineering opportunities directly from company career pages.
+                  Engineering opportunities, direct from the source.
                 </p>
               </div>
               {lastSyncedAt && (() => {
@@ -1117,7 +1117,7 @@ export const App: React.FC = () => {
 
               <section className="flex-1 w-full min-w-0">
                 {/* Results Header Bar */}
-                <div className="bg-brand-surface p-3.5 sm:p-4 rounded-[14px] border border-brand-border mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm transition-colors">
+                <div className="pb-3.5 mb-4 border-b border-brand-borderSubtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm sm:text-base font-bold text-brand-text tabular-nums">
                       {filteredJobs.length.toLocaleString()} {filteredJobs.length === 1 ? "job" : "jobs"}
@@ -1153,21 +1153,6 @@ export const App: React.FC = () => {
                         <option value="company_asc" className="bg-brand-surface text-brand-text">Company (A to Z)</option>
                       </select>
                     </div>
-
-                    {/* Freshness Toggle */}
-                    <button
-                      type="button"
-                      onClick={() => setFilters((prev) => ({ ...prev, freshOnly: !prev.freshOnly }))}
-                      aria-pressed={filters.freshOnly}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-semibold btn-tactile min-h-[36px] ${
-                        filters.freshOnly
-                          ? "bg-brand-primary text-white border-brand-hover shadow-sm"
-                          : "bg-brand-elevated text-brand-secondary border-brand-border hover:text-brand-text hover:border-brand-primary/40"
-                      }`}
-                    >
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>24h ({freshCount})</span>
-                    </button>
 
                     {/* List / Grid View Mode Segmented Control */}
                     <div

@@ -1,16 +1,16 @@
 {
   "short_name": "JobOps",
   "name": "JobOps — Engineering Jobs",
-  "description": "Engineering job listings aggregated from company career portals.",
+  "description": "JobOps — Engineering opportunities, direct from the source.",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'><rect width='24' height='24' rx='6' fill='%23F4F6F2'/><circle cx='12' cy='12' r='7.5' stroke='%23202823' stroke-width='2'/><circle cx='12' cy='12' r='3.5' stroke='%23176B5B' stroke-width='2'/><circle cx='12' cy='12' r='1.5' fill='%23176B5B'/></svg>",
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'><rect width='24' height='24' rx='6' fill='%23F7F6F2'/><circle cx='12' cy='12' r='7.5' stroke='%2325282C' stroke-width='2'/><circle cx='12' cy='12' r='3.5' stroke='%23A8323F' stroke-width='2'/><circle cx='12' cy='12' r='1.5' fill='%23A8323F'/></svg>",
       "type": "image/svg+xml",
       "sizes": "192x192 512x512"
     }
   ],
   "start_url": "./",
   "display": "standalone",
-  "theme_color": "#F4F6F2",
-  "background_color": "#F4F6F2"
+  "theme_color": "#F7F6F2",
+  "background_color": "#F7F6F2"
 }

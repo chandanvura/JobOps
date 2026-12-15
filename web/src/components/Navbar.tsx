@@ -39,17 +39,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const jobsTabRef = useRef<HTMLButtonElement>(null);
   const companiesTabRef = useRef<HTMLButtonElement>(null);
   const [pillStyle, setPillStyle] = useState<{ left: number; width: number }>({ left: 4, width: 108 });
-  const [isScrolled, setIsScrolled] = useState(false);
-
-  // Track scroll position for Apple/M3 floating surface separation
-  useEffect(() => {
-    const onScroll = () => {
-      setIsScrolled(window.scrollY > 12);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // Measure active tab for sliding spring pill indicator
   useLayoutEffect(() => {
@@ -84,14 +73,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-2 sm:top-3 z-30 max-w-[1520px] mx-auto px-3 sm:px-6 w-full">
-      <div
-        className={`backdrop-blur-xl rounded-[20px] h-14 sm:h-16 px-3 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-4 border transition-[background-color,border-color,box-shadow] duration-[260ms] ease-base ${
-          isScrolled
-            ? "bg-brand-surface/90 border-brand-border shadow-lg shadow-black/5 dark:shadow-black/40"
-            : "bg-brand-surface/75 border-brand-border/70 shadow-sm"
-        }`}
-      >
+    <header className="sticky top-0 z-30 w-full bg-brand-surface border-b border-brand-border">
+      <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2.5 sm:gap-4">
         {/* Brand & Desktop Navigation Tabs */}
         <div className="flex items-center gap-3 lg:gap-6 min-w-0">
           <Logo onClick={() => setCurrentTab("jobs")} />

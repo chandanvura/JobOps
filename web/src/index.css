@@ -35,24 +35,24 @@
     color-scheme: light dark;
     accent-color: var(--action-primary);
 
-    /* Natural Paper — Light Canvas */
-    --bg-main: #F4F6F2;
+    /* Porcelain + Graphite + Cranberry — Light Canvas */
+    --bg-main: #F7F6F2;
     --surface-primary: #FFFFFF;
-    --surface-secondary: #E9EFEA;
-    --surface-elevated: #F7FAF8;
-    --text-primary: #202823;
-    --text-secondary: #59665E;
-    --text-muted: #5F6B63;
-    --border-color: #DCE5DE;
-    --border-subtle: #E9EFEA;
-    --action-primary: #176B5B;
-    --action-hover: #115548;
-    --accent-color: #176B5B;
-    --accent-soft: rgba(23, 107, 91, 0.10);
-    --success-color: #2A6F4E;
-    --warning-color: #B4690E;
-    --danger-color: #B8332A;
-    --info-color: #3B6E8C;
+    --surface-secondary: #EAE8E2;
+    --surface-elevated: #F1F0EB;
+    --text-primary: #25282C;
+    --text-secondary: #59636E;
+    --text-muted: #68717A;
+    --border-color: #DEDCD5;
+    --border-subtle: #ECEAE4;
+    --action-primary: #A8323F;
+    --action-hover: #882B35;
+    --accent-color: #A8323F;
+    --accent-soft: rgba(168, 50, 63, 0.10);
+    --success-color: #246B45;
+    --warning-color: #8A5900;
+    --danger-color: #B42332;
+    --info-color: #365F82;
     --card-shadow: 0 1px 2px rgba(32, 40, 35, 0.04);
     --card-shadow-hover: 0 6px 18px -4px rgba(32, 40, 35, 0.08);
 
@@ -73,24 +73,24 @@
   }
 
   .dark {
-    /* Midnight Forest — Dark Canvas */
-    --bg-main: #121A17;
-    --surface-primary: #1B2621;
-    --surface-secondary: #22312A;
-    --surface-elevated: #27382F;
-    --text-primary: #E8F0EA;
-    --text-secondary: #B2C1B7;
-    --text-muted: #9AA99F;
-    --border-color: #34463D;
-    --border-subtle: #27382F;
-    --action-primary: #79C7A8;
-    --action-hover: #92D8BA;
-    --accent-color: #79C7A8;
-    --accent-soft: rgba(121, 199, 168, 0.14);
-    --success-color: #4EA879;
-    --warning-color: #E09F3E;
-    --danger-color: #E06C65;
-    --info-color: #6CA0BD;
+    /* Graphite + Cranberry — Dark Canvas */
+    --bg-main: #15191E;
+    --surface-primary: #202329;
+    --surface-secondary: #282D34;
+    --surface-elevated: #303740;
+    --text-primary: #F1F3F5;
+    --text-secondary: #B8C1C9;
+    --text-muted: #AEB8C2;
+    --border-color: #3A4149;
+    --border-subtle: #303740;
+    --action-primary: #E28B94;
+    --action-hover: #F0A1A8;
+    --accent-color: #E28B94;
+    --accent-soft: rgba(226, 139, 148, 0.14);
+    --success-color: #69B58A;
+    --warning-color: #E2B45D;
+    --danger-color: #EF7B82;
+    --info-color: #82AED4;
     --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
     --card-shadow-hover: 0 10px 24px -6px rgba(0, 0, 0, 0.55);
   }
