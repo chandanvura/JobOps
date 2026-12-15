@@ -206,7 +206,7 @@ export const FetchTriggerModal: React.FC<FetchTriggerModalProps> = ({
               <h2 className="text-base sm:text-lg font-bold text-brand-text">
                 Live Ingestion & ATS Trigger
               </h2>
-              <p className="text-xs text-brand-secondary">Autonomous direct ATS radar engine</p>
+              <p className="text-xs text-brand-secondary">Direct ATS sync</p>
             </div>
           </div>
           <button

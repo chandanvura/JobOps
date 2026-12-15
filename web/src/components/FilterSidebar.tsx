@@ -186,7 +186,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       {/* Header & Reset */}
       <div className="flex items-center justify-between pb-3 border-b border-brand-border">
         <h2 className="font-semibold text-xs uppercase tracking-wider text-brand-text flex items-center gap-2">
-          <span>Refine radar</span>
+          <span>Filters</span>
         </h2>
         <div className="flex items-center gap-2">
           <button

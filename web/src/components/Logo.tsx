@@ -29,7 +29,7 @@ export const Logo: React.FC<LogoProps> = ({
     <div
       onClick={onClick}
       className={`inline-flex items-center gap-2.5 sm:gap-3 ${onClick ? "cursor-pointer group select-none" : ""} ${className}`}
-      aria-label="JobOps — Engineering Intelligence Radar"
+      aria-label="JobOps"
     >
       {/* Precision Geometric SVG Brand Mark (12px control corner) */}
       <div

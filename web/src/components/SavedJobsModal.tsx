@@ -487,7 +487,7 @@ export const SavedJobsModal: React.FC<SavedJobsModalProps> = ({
               </div>
               <h3 className="text-base font-bold text-brand-text">No saved jobs in your pipeline</h3>
               <p className="text-xs text-brand-secondary mt-1 max-w-sm mx-auto">
-                Bookmark verified engineering roles from the jobs radar to track your applications and private interview notes here.
+                Bookmark engineering roles to track your applications and interview notes.
               </p>
             </div>
           ) : filteredSavedJobs.length === 0 ? (
