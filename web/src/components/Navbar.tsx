@@ -84,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-2 sm:top-3 z-30 max-w-7xl mx-auto px-3 sm:px-6 w-full">
+    <header className="sticky top-2 sm:top-3 z-30 max-w-[1520px] mx-auto px-3 sm:px-6 w-full">
       <div
         className={`backdrop-blur-xl rounded-[20px] h-14 sm:h-16 px-3 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-4 border transition-[background-color,border-color,box-shadow] duration-[260ms] ease-base ${
           isScrolled

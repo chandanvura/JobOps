@@ -378,7 +378,9 @@ export const App: React.FC = () => {
 
       const queryString = params.toString();
       const newUrl = queryString ? `${window.location.pathname}?${queryString}` : window.location.pathname;
-      window.history.replaceState({}, "", newUrl);
+    if (newUrl !== window.location.pathname + window.location.search) {
+      window.history.pushState({}, "", newUrl);
+    }
     } catch {}
   }, [currentTab, filters, sortBy, currentPage, selectedJob]);
 
@@ -892,7 +894,7 @@ export const App: React.FC = () => {
         onToggleMobileFilter={() => setIsMobileFilterOpen(true)}
       />
 
-      <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1">
+      <main id="main-content" className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1">
         {error && (
           <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-center gap-3 text-xs">
             <AlertCircle className="w-5 h-5 flex-shrink-0" />
@@ -926,7 +928,7 @@ export const App: React.FC = () => {
                   Engineering jobs
                 </h1>
                 <p className="text-xs sm:text-sm text-brand-secondary mt-1 max-w-2xl">
-                  Verified engineering roles synced directly from {companies.length} employer career portals. Zero third-party recruiter spam.
+                  Find engineering opportunities directly from company career pages.
                 </p>
               </div>
               <div className="inline-flex items-center gap-2 text-xs font-mono text-brand-secondary flex-shrink-0">
@@ -1263,7 +1265,7 @@ export const App: React.FC = () => {
 
       {/* Precision Engineered Footer */}
       <footer className="mt-auto border-t border-brand-border bg-brand-surface/60 backdrop-blur-sm transition-colors py-8 text-xs text-brand-secondary">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="font-bold tracking-tight text-brand-text">
               Job<span className="text-brand-primary">Ops</span>
@@ -1302,8 +1304,8 @@ export const App: React.FC = () => {
             </button>
           </div>
         </div>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-3 pt-3 border-t border-brand-border/40 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-brand-muted">
-          <span>Zero third-party trackers • 100% client-side pipeline storage • Direct career portals only</span>
+        <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 mt-3 pt-3 border-t border-brand-border/40 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-brand-muted">
+          <span>Client-side pipeline storage • Direct company career pages</span>
           <span>MIT Licensed & Open Source</span>
         </div>
       </footer>
