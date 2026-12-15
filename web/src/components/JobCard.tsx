@@ -96,7 +96,7 @@ export const JobCard: React.FC<JobCardProps> = ({
       href={safeApplyUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-brand-primary hover:bg-brand-hover text-white font-semibold text-xs shadow-sm btn-tactile whitespace-nowrap"
+      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-brand-primary hover:bg-brand-hover text-white dark:text-[#10231C] font-semibold text-xs shadow-sm btn-tactile whitespace-nowrap"
     >
       <span>Apply</span>
       <ExternalLink className="w-3.5 h-3.5" />
