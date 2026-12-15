@@ -678,23 +678,6 @@ export const App: React.FC = () => {
     setCurrentPage(1);
   };
 
-  // Dynamic Category & Option Counts Aggregations
-  // Dynamically computes available active jobs per category based on active jobs in the dataset
-  const { roleCounts, cityCounts, freshCount } = useMemo(() => {
-    const roles: Record<string, number> = {};
-    const cities: Record<string, number> = {};
-    let fresh = 0;
-
-    for (const j of jobs) {
-      if (j.is_fresh_24h) fresh++;
-      roles[j.role_category] = (roles[j.role_category] || 0) + 1;
-      if (j.city) {
-        cities[j.city] = (cities[j.city] || 0) + 1;
-      }
-    }
-    return { roleCounts: roles, cityCounts: cities, freshCount: fresh };
-  }, [jobs]);
-
   // Main Filtering Logic
   // Combines intra-category multi-selections with OR, and inter-category filters with AND
   const filteredJobs = useMemo(() => {
@@ -758,6 +741,23 @@ export const App: React.FC = () => {
       return true;
     });
   }, [jobs, filters]);
+
+  // Dynamic Category & Option Counts Aggregations
+  // Dynamically computes available active jobs per category based on filtered jobs
+  const { roleCounts, cityCounts, freshCount } = useMemo(() => {
+    const roles: Record<string, number> = {};
+    const cities: Record<string, number> = {};
+    let fresh = 0;
+
+    for (const j of filteredJobs) {
+      if (j.is_fresh_24h) fresh++;
+      roles[j.role_category] = (roles[j.role_category] || 0) + 1;
+      if (j.city) {
+        cities[j.city] = (cities[j.city] || 0) + 1;
+      }
+    }
+    return { roleCounts: roles, cityCounts: cities, freshCount: fresh };
+  }, [filteredJobs]);
 
   // Main Sorting Logic
   const sortedJobs = useMemo(() => {
